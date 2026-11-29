@@ -1,0 +1,5302 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ร้านขายของ ทอนเงินให้พอดี 3 มิติ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ffe9d6;
+    font-family: 'Mali', sans-serif;
+    font-weight: 700;
+    color: #5a4370;
+  }
+
+  #gameCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+    touch-action: none;
+  }
+
+  button {
+    font-family: 'Mali', sans-serif;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    touch-action: none;
+    outline: none;
+  }
+
+  button:active {
+    transform: translateY(2px);
+  }
+
+  /* HUD ด้านบน */
+  #hud {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(94vw, 560px);
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 18px;
+    padding: 8px 10px 10px;
+    box-shadow: 0 6px 20px rgba(90, 67, 112, 0.12);
+    border: 2px solid rgba(255, 180, 200, 0.55);
+  }
+
+  .hud-row1 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  .hud-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    color: #5a4370;
+  }
+
+  #btnHelp {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #fff4d6;
+    border: 2px solid #f2c94c;
+    color: #5a4370;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    padding: 0;
+  }
+
+  #btnSoundToggle,
+  #btnVoiceReplay {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #eef8ff;
+    border: 2px solid #9fd3ff;
+    color: #5a4370;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    padding: 0;
+  }
+
+  #btnSoundToggle.muted {
+    background: #f3edf7;
+    border-color: #d6c8e0;
+    opacity: 0.72;
+  }
+
+  #btnVoiceReplay {
+    background: #e3fbf3;
+    border-color: #7fe0c9;
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
+  }
+
+  #btnVoiceReplay.speaking {
+    background: #c9f7e8;
+    border-color: #4fb79e;
+    box-shadow: 0 0 0 4px rgba(127, 224, 201, 0.45);
+    animation: voicePulse 1s ease-in-out infinite;
+  }
+
+  @keyframes voicePulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.09); }
+  }
+
+  .hud-row2 {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr;
+    gap: 8px;
+  }
+
+  .hud-box {
+    min-height: 64px;
+    border-radius: 14px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    min-width: 0;
+    line-height: 1.2;
+  }
+
+  .hud-box-price  { background: #fff4d6; }
+  .hud-box-paid   { background: #e6f2ff; }
+  .hud-box-change { background: #e3fbf3; }
+
+  .hud-label {
+    font-size: 12px;
+    color: #7b6890;
+    line-height: 1.2;
+    width: 100%;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .hud-label-item {
+    font-size: 11px;
+    color: #7b6890;
+    line-height: 1.2;
+    width: 100%;
+    white-space: normal;
+    word-break: break-word;
+    margin-bottom: 2px;
+  }
+
+  .hud-val {
+    font-size: clamp(22px, 7vw, 30px);
+    font-weight: 700;
+    color: #5a4370;
+    line-height: 1.2;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  /* แถบแจ้งเตือน Toast */
+  #toast {
+    position: fixed;
+    bottom: 196px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    pointer-events: none;
+    max-width: 92vw;
+    white-space: normal;
+    text-align: center;
+    background: rgba(255, 253, 248, 0.96);
+    color: #5a4370;
+    border: 3px solid #ffb4c8;
+    border-radius: 18px;
+    padding: 8px 16px;
+    font-size: 15px;
+    line-height: 1.35;
+    box-shadow: 0 8px 20px rgba(90, 67, 112, 0.18);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  #toast.show {
+    opacity: 1;
+  }
+
+  /* แถบเงินบนจาน + ปุ่มเทคืน + ปุ่มทอน */
+  #chips {
+    position: fixed;
+    bottom: 132px;
+    left: 16px;
+    right: 16px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 25;
+  }
+
+  #btnReset {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #7b6890;
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 0 rgba(90, 67, 112, 0.18);
+    border: 2px solid #e6dcef;
+    padding: 0;
+  }
+
+  #chipList {
+    flex: 1;
+    min-width: 0;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 2px;
+    scrollbar-width: none;
+  }
+
+  #chipList::-webkit-scrollbar {
+    display: none;
+  }
+
+  .plate-chip {
+    position: relative;
+    flex: none;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    touch-action: none;
+  }
+
+  .plate-chip.chip-coin {
+    width: 44px;
+    border-radius: 50%;
+    border: 3px solid rgba(61, 42, 20, 0.35);
+    color: #3d2a14;
+    font-size: 14px;
+    line-height: 1.05;
+    flex-direction: column;
+    box-shadow: 0 2px 0 rgba(61, 42, 20, 0.22);
+  }
+
+  .plate-chip.chip-coin.coin-10 {
+    background: radial-gradient(circle, #f2c94c 0%, #f2c94c 58%, #d9dee6 60%, #d9dee6 100%) !important;
+  }
+
+  .plate-chip.chip-coin.coin-5 {
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.65), 0 2px 0 rgba(61, 42, 20, 0.22);
+  }
+
+  .plate-chip.chip-note {
+    width: 72px;
+    border-radius: 9px;
+    border: 2px solid rgba(61, 42, 20, 0.35);
+    background: #fff9eb;
+    overflow: visible;
+    box-shadow: 0 2px 0 rgba(61, 42, 20, 0.2);
+  }
+
+  .chip-note-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 7px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .chip-note-band {
+    width: 100%;
+    height: 22%;
+  }
+
+  .chip-note-text {
+    position: relative;
+    z-index: 2;
+    font-size: 15px;
+    color: #2b1d0e;
+    line-height: 1;
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: rgba(255, 253, 248, 0.78);
+  }
+
+  .chip-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 24px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #5a4370;
+    color: #ffffff;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    pointer-events: none;
+  }
+
+  #btnTon {
+    flex: none;
+    width: 96px;
+    height: 56px;
+    border-radius: 18px;
+    font-size: 26px;
+    background: #7fe0c9;
+    color: #1f5a4c;
+    box-shadow: 0 4px 0 #4fb79e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s ease;
+  }
+
+  #btnTon.empty {
+    opacity: 0.5;
+  }
+
+  /* ลิ้นชักเงิน */
+  #drawerSingleWrap {
+    pointer-events: none;
+  }
+
+  #drawerNotes {
+    position: fixed;
+    bottom: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: auto;
+  }
+
+  #drawerCoins {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    max-width: 98vw;
+    pointer-events: auto;
+  }
+
+  .btn-note {
+    position: relative;
+    width: 96px;
+    height: 48px;
+    border-radius: 10px;
+    padding: 0;
+    overflow: hidden;
+    background: #fff9eb;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 3px 0 rgba(61, 42, 20, 0.25);
+  }
+
+  .btn-note-band {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 22%;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+    font-size: 8.5px;
+    line-height: 1;
+    color: rgba(255, 255, 255, 0.96);
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22);
+  }
+
+  .btn-note-body {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #2b1d0e;
+    line-height: 1;
+  }
+
+  .btn-note-window {
+    position: absolute;
+    left: 7px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 13px;
+    height: 15px;
+    border-radius: 5px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(215, 244, 255, 0.85));
+    border: 1.5px solid rgba(255, 255, 255, 0.95);
+    box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.14);
+    pointer-events: none;
+  }
+
+  .btn-note-foil {
+    position: absolute;
+    right: 12px;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(242, 201, 76, 0.6), rgba(255, 255, 255, 0.82));
+    opacity: 0.72;
+    pointer-events: none;
+  }
+
+  .btn-note-pill {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 2px;
+    padding: 1px 7px 0;
+    border-radius: 8px;
+    background: rgba(255, 253, 248, 0.82);
+  }
+
+  .btn-note-num {
+    font-size: 20px;
+  }
+
+  .btn-note-unit {
+    font-size: 10.5px;
+  }
+
+  .btn-coin {
+    width: clamp(44px, 13vw, 56px);
+    height: clamp(44px, 13vw, 56px);
+    border-radius: 50%;
+    border-width: 3px;
+    border-style: solid;
+    color: #3d2a14;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    line-height: 1.05;
+    box-shadow: 0 3px 0 rgba(61, 42, 20, 0.25);
+  }
+
+  .btn-coin.coin-10 {
+    background: radial-gradient(circle, #f2c94c 0%, #f2c94c 58%, #d9dee6 60%, #d9dee6 100%) !important;
+  }
+
+  .btn-coin.coin-5 {
+    box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.7), 0 3px 0 rgba(61, 42, 20, 0.25);
+  }
+
+  .btn-coin-num {
+    font-size: clamp(16px, 4.6vw, 21px);
+  }
+
+  .btn-coin-unit {
+    font-size: clamp(9px, 2.5vw, 11px);
+  }
+
+  /* การ์ดสรุปตอนปิดร้าน (Modal) */
+  #endModal {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(90, 67, 112, 0.18);
+    padding: 16px;
+  }
+
+  .end-card {
+    background: #fffdf8;
+    border: 4px solid #ffb4c8;
+    border-radius: 24px;
+    text-align: center;
+    max-width: 24rem;
+    width: min(92vw, 24rem);
+    padding: 24px 20px;
+    box-shadow: 0 14px 36px rgba(90, 67, 112, 0.22);
+  }
+
+  .end-title {
+    font-size: 26px;
+    color: #ff5f9e;
+    margin: 0 0 12px;
+    line-height: 1.25;
+  }
+
+  .end-stars {
+    font-size: 38px;
+    letter-spacing: 6px;
+    margin: 8px 0 14px;
+  }
+
+  .end-stat {
+    font-size: 18px;
+    color: #5a4370;
+    margin: 6px 0;
+  }
+
+  .end-badges {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin: 12px 0 18px;
+    font-size: 19px;
+  }
+
+  #btnPlayAgain {
+    width: 100%;
+    height: 56px;
+    border-radius: 26px;
+    font-size: 20px;
+    background: #7fe0c9;
+    color: #1f5a4c;
+    box-shadow: 0 4px 0 #4fb79e;
+  }
+
+  .end-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  #btnGoLevel2 {
+    width: 100%;
+    height: 56px;
+    border-radius: 26px;
+    font-size: 20px;
+    background: #ff9f1c;
+    color: #ffffff;
+    box-shadow: 0 4px 0 #dd7f00;
+    display: none;
+  }
+
+  #btnReplayL2 {
+    width: 100%;
+    height: 50px;
+    border-radius: 24px;
+    font-size: 17px;
+    background: #fff4d6;
+    color: #5a4370;
+    border: 2px solid #f2c94c;
+    box-shadow: 0 3px 0 #e0b43a;
+    display: none;
+  }
+
+  .end-sub {
+    font-size: 14px;
+    color: #7b6890;
+    margin: 4px 0 10px;
+    line-height: 1.4;
+  }
+
+  /* เลเวล 2: แถบช่องว่างในร้าน + ตลาดซื้อของเข้าร้าน */
+  #l2SlotsBar {
+    position: fixed;
+    bottom: 136px;
+    left: 14px;
+    right: 14px;
+    height: 60px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    z-index: 25;
+    max-width: 620px;
+    margin: 0 auto;
+  }
+
+  #btnL2Reset {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #7b6890;
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 0 rgba(90, 67, 112, 0.18);
+    border: 2px solid #e6dcef;
+    padding: 0;
+  }
+
+  #l2SlotList {
+    flex: 1;
+    min-width: 0;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #l2SlotList::-webkit-scrollbar {
+    display: none;
+  }
+
+  .l2-slot {
+    flex: 1;
+    min-width: 58px;
+    max-width: 86px;
+    height: 52px;
+    border-radius: 14px;
+    padding: 2px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.1;
+    transition: transform 0.12s ease;
+  }
+
+  .l2-slot.empty {
+    background: rgba(255, 253, 248, 0.85);
+    border: 2.5px dashed #c8b6d9;
+    color: #9b86b0;
+    font-size: 11px;
+    cursor: default;
+  }
+
+  .l2-slot.filled {
+    position: relative;
+    background: #fffdf8;
+    border: 2.5px solid #ffb4c8;
+    color: #5a4370;
+    box-shadow: 0 3px 0 rgba(255, 143, 176, 0.45);
+  }
+
+  .l2-slot-emoji {
+    font-size: 21px;
+    line-height: 1.05;
+  }
+
+  .l2-slot-price {
+    font-size: 11px;
+    color: #dd7f00;
+    white-space: nowrap;
+  }
+
+  .l2-slot-x {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ff7da8;
+    color: #ffffff;
+    font-size: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  #btnL2Buy {
+    flex: none;
+    width: 102px;
+    height: 56px;
+    border-radius: 18px;
+    font-size: 20px;
+    background: #7fe0c9;
+    color: #1f5a4c;
+    box-shadow: 0 4px 0 #4fb79e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s ease;
+  }
+
+  #btnL2Buy.empty {
+    opacity: 0.5;
+  }
+
+  #l2Market {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(96vw, 680px);
+    z-index: 25;
+    display: none;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+    background: rgba(255, 253, 248, 0.9);
+    padding: 8px;
+    border-radius: 20px;
+    border: 2px solid rgba(255, 180, 200, 0.65);
+    box-shadow: 0 6px 20px rgba(90, 67, 112, 0.15);
+  }
+
+  .l2-item-btn {
+    position: relative;
+    background: #fff8ed;
+    border: 2px solid #f7c98b;
+    border-radius: 14px;
+    padding: 5px 6px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+    color: #5a4370;
+    box-shadow: 0 3px 0 #e6b36c;
+    min-width: 0;
+    transition: opacity 0.15s ease, transform 0.12s ease;
+  }
+
+  .l2-item-btn.picked {
+    background: #eefaf6;
+    border: 2px dashed #7fe0c9;
+    box-shadow: none;
+    opacity: 0.62;
+  }
+
+  .l2-item-check {
+    position: absolute;
+    top: -6px;
+    right: -5px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #4fb79e;
+    color: #ffffff;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(31, 90, 76, 0.25);
+    pointer-events: none;
+  }
+
+  .l2-item-emoji {
+    font-size: 22px;
+    line-height: 1;
+    flex: none;
+  }
+
+  .l2-item-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    line-height: 1.15;
+  }
+
+  .l2-item-name {
+    font-size: 11px;
+    color: #5a4370;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .l2-item-price {
+    font-size: 14px;
+    color: #dd7f00;
+  }
+
+  @media (max-width: 520px) {
+    #l2Market {
+      gap: 5px;
+      padding: 6px;
+    }
+
+    .l2-item-btn {
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      gap: 1px;
+      height: 56px;
+      padding: 3px 3px;
+    }
+
+    .l2-item-emoji {
+      font-size: 19px;
+    }
+
+    .l2-item-info {
+      width: 100%;
+      align-items: center;
+    }
+
+    .l2-item-name {
+      font-size: 9.5px;
+      max-width: 100%;
+    }
+
+    .l2-item-price {
+      font-size: 12.5px;
+    }
+  }
+
+  /* การ์ดวิธีเล่น (จอแรก) */
+  #howto {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: #2b244073;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .howto-card {
+    background: #ffffff;
+    margin: auto;
+    width: min(92vw, 28rem);
+    border-radius: 28px;
+    padding: 24px;
+    box-shadow: 0 16px 40px rgba(43, 36, 64, 0.25);
+  }
+
+  .howto-title {
+    margin: 0 0 10px;
+    font-size: 24px;
+    font-weight: 700;
+    color: #2b2440;
+    text-align: center;
+  }
+
+  .howto-goal {
+    margin: 0 0 14px;
+    font-size: 15px;
+    line-height: 1.45;
+    color: #dd7f00;
+    text-align: center;
+  }
+
+  .howto-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: #fff8ed;
+    border-radius: 16px;
+    padding: 11px 13px;
+    margin-bottom: 10px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #2b2440;
+  }
+
+  .howto-emoji {
+    font-size: 20px;
+    line-height: 1.2;
+    flex: none;
+  }
+
+  .howto-tip {
+    margin: 12px 0 18px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #6b6480;
+  }
+
+  .howto-btn {
+    width: 100%;
+    height: 56px;
+    background: #ff9f1c;
+    color: #ffffff;
+    border-bottom: 4px solid #dd7f00;
+    border-radius: 999px;
+    font-size: 20px;
+    display: block;
+  }
+
+  /* เครดิตผู้สร้างพร้อมเอฟเฟกต์เรืองแสง */
+  #credit {
+    position: fixed;
+    right: 10px;
+    bottom: 2px;
+    z-index: 30;
+    pointer-events: none;
+    font-size: 10.5px;
+    color: #6d4c7d;
+    letter-spacing: 0.2px;
+    text-shadow:
+      0 0 6px rgba(255, 255, 255, 0.95),
+      0 0 10px rgba(255, 180, 200, 0.9),
+      0 0 16px rgba(255, 232, 175, 0.85);
+    opacity: 0.92;
+  }
+
+  /* จอเตี้ย (max-height: 500px) */
+  @media (max-height: 500px) {
+    #hud {
+      top: 6px;
+      padding: 5px 8px;
+      width: min(96vw, 720px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-row1 {
+      margin-bottom: 0;
+      flex: none;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .hud-row2 {
+      flex: 1;
+      gap: 6px;
+    }
+
+    .hud-box {
+      min-height: 44px;
+      padding: 3px 6px;
+      border-radius: 10px;
+    }
+
+    .hud-label, .hud-label-item {
+      font-size: 10px;
+      margin-bottom: 0;
+    }
+
+    .hud-val {
+      font-size: clamp(16px, 3.6vw, 22px);
+    }
+
+    #toast {
+      bottom: 114px;
+      font-size: 13px;
+      padding: 6px 12px;
+    }
+
+    #chips {
+      bottom: 60px;
+      height: 48px;
+    }
+
+    #btnTon {
+      height: 46px;
+      width: 84px;
+      font-size: 22px;
+    }
+
+    #drawerSingleWrap {
+      position: fixed;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      max-width: 98vw;
+      pointer-events: auto;
+    }
+
+    #drawerNotes, #drawerCoins {
+      position: static;
+      transform: none;
+      gap: 5px;
+    }
+
+    .btn-note {
+      width: 68px;
+      height: 42px;
+    }
+
+    .btn-note-num {
+      font-size: 16px;
+    }
+
+    .btn-coin {
+      width: 42px;
+      height: 42px;
+    }
+
+    .btn-coin-num {
+      font-size: 15px;
+    }
+
+    #l2SlotsBar {
+      bottom: 66px;
+      height: 48px;
+    }
+
+    .l2-slot {
+      height: 44px;
+    }
+
+    #btnL2Buy {
+      height: 46px;
+      width: 88px;
+      font-size: 17px;
+    }
+
+    #l2Market {
+      bottom: 8px;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      padding: 5px;
+      gap: 4px;
+      width: min(98vw, 820px);
+    }
+
+    .l2-item-btn {
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      height: 48px;
+      padding: 2px 2px;
+      gap: 1px;
+    }
+
+    .l2-item-emoji {
+      font-size: 17px;
+    }
+
+    .l2-item-name {
+      font-size: 9px;
+      max-width: 100%;
+    }
+
+    .l2-item-price {
+      font-size: 11.5px;
+    }
+
+    #credit {
+      bottom: 1px;
+      right: 6px;
+      font-size: 9.5px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud">
+  <div class="hud-row1">
+    <div class="hud-left">
+      <button id="btnHelp" type="button" aria-label="วิธีเล่น">❔</button>
+      <button id="btnSoundToggle" type="button" aria-label="เปิดหรือปิดเสียง">🔊</button>
+      <button id="btnVoiceReplay" type="button" aria-label="ฟังลูกค้าสั่งของอีกครั้ง">🗣️</button>
+      <span id="hudCustomer">🎯 ด่าน 1/10 (1 ชิ้น)</span>
+    </div>
+    <div class="hud-right">
+      <span id="hudBonusScore">🏅 0 ⭐ 0</span>
+    </div>
+  </div>
+  <div class="hud-row2">
+    <div class="hud-box hud-box-price">
+      <div class="hud-label-item" id="hudItemLabel">🛍️ เตรียมเปิดร้าน</div>
+      <div class="hud-val" id="hudPriceVal">- ฿</div>
+    </div>
+    <div class="hud-box hud-box-paid">
+      <div class="hud-label" id="hudPaidLabel">ลูกค้าจ่าย</div>
+      <div class="hud-val" id="hudPaidVal">- ฿</div>
+    </div>
+    <div class="hud-box hud-box-change">
+      <div class="hud-label" id="hudChangeLabel">ทอน</div>
+      <div class="hud-val" id="hudChangeVal">? ฿</div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div id="chips">
+  <button id="btnReset" type="button" aria-label="เทคืนทั้งหมด">↺</button>
+  <div id="chipList"></div>
+  <button id="btnTon" type="button" class="empty">ทอน!</button>
+</div>
+
+<div id="drawerSingleWrap">
+  <div id="drawerNotes"></div>
+  <div id="drawerCoins"></div>
+</div>
+
+<div id="l2SlotsBar">
+  <button id="btnL2Reset" type="button" aria-label="ล้างช่องว่างทั้งหมด">↺</button>
+  <div id="l2SlotList"></div>
+  <button id="btnL2Buy" type="button" class="empty">ซื้อเลย!</button>
+</div>
+
+<div id="l2Market"></div>
+
+<div id="endModal">
+  <div class="end-card">
+    <h2 class="end-title" id="endTitle">ปิดร้าน! ขายหมดเกลี้ยง 🎉</h2>
+    <div class="end-stars" id="endStars">⭐⭐⭐</div>
+    <div class="end-stat" id="endCorrect">ทอนถูก 10/10 ด่าน</div>
+    <div class="end-sub" id="endSub"></div>
+    <div class="end-badges">
+      <span id="endScore">⭐ 0</span>
+      <span id="endBonus">🏅 0</span>
+    </div>
+    <div class="end-actions">
+      <button id="btnGoLevel2" type="button">ไปเลเวล 2: ซื้อของเข้าร้าน! 🛒</button>
+      <button id="btnReplayL2" type="button">เล่นเลเวล 2 อีกครั้ง 🛒</button>
+      <button id="btnPlayAgain" type="button">เล่นใหม่อีกครั้ง 🔄</button>
+    </div>
+  </div>
+</div>
+
+<div id="howto">
+  <div class="howto-card">
+    <h1 class="howto-title">วิธีเล่น</h1>
+    <p class="howto-goal">🎯 เป็นแม่ค้าพ่อค้าร้านขายของ ทอนเงินให้ลูกค้าพอดีเป๊ะครบ 10 ด่าน! (ตั้งแต่ของ 1 ชิ้น 2 ชิ้น ไปจนถึง 3 ชิ้น)</p>
+    <div class="howto-step">
+      <span class="howto-emoji">👀</span>
+      <span>ดูการ์ดด้านบน ของราคาเท่าไร ลูกค้าจ่ายมาเท่าไร</span>
+    </div>
+    <div class="howto-step">
+      <span class="howto-emoji">🪙</span>
+      <span>แตะเหรียญหรือธนบัตรในลิ้นชัก เงินจะลอยไปลงจาน แตะเงินในแถบจานเพื่อเอาคืน หรือกด ↺ เพื่อเทคืนหมด</span>
+    </div>
+    <div class="howto-step">
+      <span class="howto-emoji">✅</span>
+      <span>ครบแล้วกด ทอน! ลูกค้าจะนับต่อจากราคาจนถึงเงินที่จ่าย ถ้ายังไม่พอดี เงินยังอยู่ในจาน เติมหรือเอาออกแล้วกดใหม่ได้เลย</span>
+    </div>
+    <p class="howto-tip">💡 นับต่อจากราคาได้เลย เช่น ราคา 8 บาท จ่าย 10 บาท นับ 8 ➜ 9 ➜ 10 ทอน 2 บาท จะให้เหรียญ 2 บาท 1 เหรียญ หรือเหรียญ 1 บาท 2 เหรียญก็ถูกทั้งคู่! และอย่าลืมว่า 100 สตางค์ = 1 บาท</p>
+    <button id="btnStart" class="howto-btn" type="button" style="display: block;">เริ่มเล่น! 🚀</button>
+    <button id="btnResume" class="howto-btn" type="button" style="display: none;">เข้าใจแล้ว! 👍</button>
+  </div>
+</div>
+
+<div id="credit">Created by ครูวรรษพงษ์ หมื่นแสน</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var FONT = "'Mali', sans-serif";
+
+  // =========================================================================
+  // 1. ระบบจัดการเงินเป็นสตางค์จำนวนเต็ม + ชนิดราคาสกุลเงินบาทไทย
+  // =========================================================================
+  function fmt(st) {
+    var v = Math.round(st);
+    var baht = Math.floor(v / 100);
+    var rem = v % 100;
+    if (rem === 0) return String(baht);
+    return baht + '.' + (rem < 10 ? '0' + rem : String(rem));
+  }
+
+  function fmtTh(st) {
+    var v = Math.round(st);
+    var baht = Math.floor(v / 100);
+    var rem = v % 100;
+    if (baht === 0) return rem + ' สตางค์';
+    if (rem === 0) return baht + ' บาท';
+    return baht + ' บาท ' + rem + ' สตางค์';
+  }
+
+  var THAI_DIGITS = ['๐', '๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙'];
+  function toThaiNum(num) {
+    return String(num).replace(/\d/g, function (d) { return THAI_DIGITS[Number(d)]; });
+  }
+
+  // DENOMS: [สตางค์, ชนิด, สี, รัศมี]
+  var DENOMS = [
+    [25, 'coin', '#d98c4a', 0.18],
+    [50, 'coin', '#c8733a', 0.20],
+    [100, 'coin', '#d9dee6', 0.22],
+    [200, 'coin', '#f2c94c', 0.24],
+    [500, 'coin', '#d9dee6', 0.26],
+    [1000, 'coin', '#f2c94c', 0.29],
+    [2000, 'note', '#7ed957', 0],
+    [5000, 'note', '#7fb8ff', 0],
+    [10000, 'note', '#ff8a8a', 0]
+  ];
+  var PAID_ONLY_DENOM = [50000, 'note', '#b79cff', 0];
+  var ALL_DENOMS = DENOMS.concat([PAID_ONLY_DENOM]);
+  var DENOM_MAP = {};
+  for (var di = 0; di < ALL_DENOMS.length; di++) {
+    DENOM_MAP[ALL_DENOMS[di][0]] = ALL_DENOMS[di];
+  }
+
+  // โทนสีและสัดส่วนธนบัตรไทยแบบ 17 (พอลิเมอร์ 20, 50, 100 บาท และกระดาษ 500 บาท)
+  var NOTE_THEMES = {
+    2000:  { main: '#5ec962', light: '#e8fae9', dark: '#277a32', band: '#45b34c', width: 0.58, polymer: true,  winShape: 'diamond' },
+    5000:  { main: '#5ea8ff', light: '#e8f3ff', dark: '#1e5ca8', band: '#3f8ee8', width: 0.61, polymer: true,  winShape: 'star' },
+    10000: { main: '#f06c7a', light: '#ffecef', dark: '#a82838', band: '#db4f5e', width: 0.64, polymer: true,  winShape: 'flower' },
+    50000: { main: '#a985f5', light: '#f3edff', dark: '#5e35a8', band: '#8c64e0', width: 0.68, polymer: false, winShape: 'stripe' }
+  };
+
+  // =========================================================================
+  // 2. คลังสินค้าและระบบสุ่มโจทย์ 10 ด่าน (1 ชิ้น → 2 ชิ้น → 3 ชิ้น) ไม่ซ้ำกัน
+  // =========================================================================
+  var PRODUCT_CATALOG = [
+    { key: 'icecream',   emoji: '🍦', name: 'ไอศกรีม',           unit: 'โคน',   minB: 7,  maxB: 28, tier: 'snack' },
+    { key: 'lollipop',   emoji: '🍭', name: 'อมยิ้ม',            unit: 'ไม้',   minB: 5,  maxB: 18, tier: 'snack' },
+    { key: 'donut',      emoji: '🍩', name: 'โดนัท',             unit: 'ชิ้น',  minB: 10, maxB: 28, tier: 'snack' },
+    { key: 'cupcake',    emoji: '🧁', name: 'คัพเค้ก',           unit: 'ชิ้น',  minB: 12, maxB: 32, tier: 'snack' },
+    { key: 'cookie',     emoji: '🍪', name: 'คุกกี้',            unit: 'ชิ้น',  minB: 8,  maxB: 24, tier: 'snack' },
+    { key: 'chocolate',  emoji: '🍫', name: 'ช็อกโกแลต',        unit: 'แท่ง',  minB: 8,  maxB: 26, tier: 'snack' },
+    { key: 'bread',      emoji: '🍞', name: 'ขนมปัง',            unit: 'ชิ้น',  minB: 9,  maxB: 25, tier: 'snack' },
+    { key: 'croissant',  emoji: '🥐', name: 'ครัวซองต์',         unit: 'ชิ้น',  minB: 14, maxB: 34, tier: 'snack' },
+    { key: 'cake',       emoji: '🍰', name: 'เค้กสตรอว์เบอร์รี', unit: 'ชิ้น',  minB: 18, maxB: 45, tier: 'snack' },
+    { key: 'pudding',    emoji: '🍮', name: 'พุดดิ้ง',           unit: 'ถ้วย',  minB: 12, maxB: 30, tier: 'snack' },
+    { key: 'icedtea',    emoji: '🧋', name: 'ชาเย็น',            unit: 'แก้ว',  minB: 18, maxB: 42, tier: 'drink' },
+    { key: 'milk',       emoji: '🥛', name: 'นมสด',              unit: 'กล่อง', minB: 10, maxB: 25, tier: 'drink' },
+    { key: 'juice',      emoji: '🧃', name: 'น้ำผลไม้',          unit: 'กล่อง', minB: 12, maxB: 28, tier: 'drink' },
+    { key: 'coconut',    emoji: '🥥', name: 'น้ำมะพร้าว',        unit: 'ลูก',   minB: 20, maxB: 45, tier: 'drink' },
+    { key: 'orangej',    emoji: '🍊', name: 'น้ำส้มคั้น',        unit: 'ขวด',   minB: 15, maxB: 35, tier: 'drink' },
+    { key: 'hotdog',     emoji: '🌭', name: 'ไส้กรอกทอด',        unit: 'ไม้',   minB: 12, maxB: 32, tier: 'meal' },
+    { key: 'onigiri',    emoji: '🍙', name: 'ข้าวปั้นหมูทอด',    unit: 'ชิ้น',  minB: 18, maxB: 38, tier: 'meal' },
+    { key: 'chicken',    emoji: '🍗', name: 'ข้าวมันไก่',        unit: 'จาน',   minB: 35, maxB: 65, tier: 'meal' },
+    { key: 'salad',      emoji: '🥗', name: 'ส้มตำ',             unit: 'จาน',   minB: 30, maxB: 55, tier: 'meal' },
+    { key: 'omelette',   emoji: '🍳', name: 'ไข่เจียว',          unit: 'จาน',   minB: 18, maxB: 35, tier: 'meal' },
+    { key: 'burger',     emoji: '🍔', name: 'เบอร์เกอร์',        unit: 'ชิ้น',  minB: 28, maxB: 58, tier: 'meal' },
+    { key: 'sandwich',   emoji: '🥪', name: 'แซนด์วิช',          unit: 'ชิ้น',  minB: 18, maxB: 36, tier: 'meal' },
+    { key: 'pizza',      emoji: '🍕', name: 'พิซซ่า',            unit: 'ถาด',   minB: 45, maxB: 85, tier: 'meal' },
+    { key: 'noodle',     emoji: '🍜', name: 'ก๋วยเตี๋ยว',        unit: 'ชาม',   minB: 35, maxB: 65, tier: 'meal' },
+    { key: 'bento',      emoji: '🍱', name: 'ข้าวกล่อง',         unit: 'กล่อง', minB: 40, maxB: 80, tier: 'meal' },
+    { key: 'sushi',      emoji: '🍣', name: 'ซูชิชุด',           unit: 'กล่อง', minB: 38, maxB: 78, tier: 'meal' },
+    { key: 'apple',      emoji: '🍎', name: 'แอปเปิล',           unit: 'ลูก',   minB: 10, maxB: 28, tier: 'fruit' },
+    { key: 'banana',     emoji: '🍌', name: 'กล้วยหอม',          unit: 'หวี',   minB: 12, maxB: 30, tier: 'fruit' },
+    { key: 'mango',      emoji: '🥭', name: 'มะม่วงดอง',         unit: 'ถุง',   minB: 15, maxB: 38, tier: 'fruit' },
+    { key: 'strawberry', emoji: '🍓', name: 'สตรอว์เบอร์รี',     unit: 'กล่อง', minB: 25, maxB: 60, tier: 'fruit' },
+    { key: 'watermelon', emoji: '🍉', name: 'แตงโม',             unit: 'ชิ้น',  minB: 10, maxB: 25, tier: 'fruit' },
+    { key: 'notebook',   emoji: '📒', name: 'สมุด',              unit: 'เล่ม',  minB: 8,  maxB: 24, tier: 'stationery' },
+    { key: 'pencil',     emoji: '✏️', name: 'ดินสอ',             unit: 'แท่ง',  minB: 5,  maxB: 15, tier: 'stationery' },
+    { key: 'crayon',     emoji: '🖍️', name: 'สีเทียน',           unit: 'กล่อง', minB: 15, maxB: 38, tier: 'stationery' },
+    { key: 'ruler',      emoji: '📏', name: 'ไม้บรรทัด',         unit: 'อัน',   minB: 6,  maxB: 18, tier: 'stationery' }
+  ];
+
+  // ลำดับ 10 ด่าน: ด่าน 1-4 (1 ชิ้น) → ด่าน 5-7 (2 ชิ้น) → ด่าน 8-10 (3 ชิ้น)
+  var SLOT_SEQUENCE = ['S1A', 'S1B', 'S1C', 'S1E', 'S2M', 'S2P', 'S2E', 'S3M', 'S3P', 'S3F'];
+  var TOTAL_LEVELS = SLOT_SEQUENCE.length;
+
+  var SHORT_MSGS = [
+    'เอ๊ะ… ยังขาดอยู่นิดนึงนะคะ ลองนับต่อจากราคาอีกทีนะจ๊ะ',
+    'ขาดไปอีกนิดหน่อยค่ะ ลองหยิบเพิ่มลงจานดูนะจ๊ะ',
+    'ยังน้อยกว่าที่ต้องทอนนิดนึงนะคะ ลองค่อย ๆ นับเพิ่มดูจ้า'
+  ];
+
+  var OVER_MSGS = [
+    'อุ๊ย เกินมานิดหน่อยนะคะ ลองแตะเอาออกบ้างนะจ๊ะ',
+    'ทอนเกินมาหน่อยนึงค่ะ แตะเหรียญหรือแบงก์บนแถบจานเอาออกได้นะ',
+    'มากไปนิดนึงนะคะ ลองนับใหม่แล้วเอาส่วนเกินออกดูจ้า'
+  ];
+
+  var PRAISE_SPEECHES = [
+    'เก่งมากเลยจ้า ทอนพอดีเป๊ะเลย ขอบคุณนะคะ',
+    'ว้าว ยอดเยี่ยมมากค่ะ ทอนถูกเป๊ะเลย ขอบใจนะจ๊ะ',
+    'เก่งสุด ๆ เลยจ้า คิดเงินแม่นมาก ขอบคุณนะคะ'
+  ];
+  var praiseSpeechIdx = 0;
+
+  // คำนวณจำนวนเหรียญ/ธนบัตรน้อยที่สุดที่ทอนได้ (หน่วยละ 25 สตางค์)
+  function calcMinPieces(changeSt) {
+    var target = Math.round(changeSt / 25);
+    if (target <= 0) return 0;
+    var units = [1, 2, 4, 8, 20, 40, 80, 200, 400];
+    var dp = new Array(target + 1);
+    dp[0] = 0;
+    for (var u = 1; u <= target; u++) {
+      var best = u;
+      for (var j = 0; j < units.length; j++) {
+        var c = units[j];
+        if (c <= u && dp[u - c] + 1 < best) {
+          best = dp[u - c] + 1;
+        }
+      }
+      dp[u] = best;
+    }
+    return dp[target];
+  }
+
+  function randInt(min, max) {
+    if (max <= min) return min;
+    return min + Math.floor(Math.random() * (max - min + 1));
+  }
+
+  // =========================================================================
+  // 3. ตัวแปรสถานะของเกม (สเตตแมชชีน เลเวล 1 และเลเวล 2)
+  // =========================================================================
+  var gameState = 'HOWTO';
+  var pausedFrom = 'HOWTO';
+  var score = 0;
+  var streak = 0;
+  var qIndex = 0;
+  var correctTotal = 0;
+  var firstTryCorrect = 0;
+  var missCount = 0;
+  var bonusCount = 0;
+  var isProcessingAnswer = true;
+  var pendingTon = false;
+  var verdict = '';
+  var given = [];
+  var flights = [];
+  var satangUnlocked = false;
+  var phaseT = 0;
+  var stepIdx = 0;
+  var countList = [];
+  var running = 0;
+  var session = [];
+
+  // สถานะเลเวล 2 (ซื้อของเข้าร้าน)
+  var currentLevel = 1;
+  var L2_TOTAL_ROUNDS = 10;
+  var l2RoundIndex = 0;
+  var l2Session = [];
+  var l2Selected = [];
+  var l2CorrectTotal = 0;
+  var l2FirstTryCorrect = 0;
+  var l2MissCount = 0;
+  var l2Verdict = '';
+  var l2BonusReason = '';
+  var l2CountIdx = 0;
+  var l2Running = 0;
+  var l2BudgetMeshes = [];
+  var l2ShelfBaseScale = 0.98;
+
+  // ตัวแปรช่วยสุ่มไม่ซ้ำ แอนิเมชัน และเสียง
+  var recentProductKeys = {};
+  var recentPriceSignatures = {};
+  var ignoreInputUntil = 0;
+  var toastTimer = 0;
+  var lastT = 0;
+  var hasLastT = false;
+  var arriveDingPlayed = false;
+  var countAnimPieces = [];
+  var celebrateStars = [];
+  var plateMeshes = [];
+  var activeCustomer = null;
+  var paidMesh = null;
+  var questionMarkSprite = null;
+  var msgIdxShort = 0;
+  var msgIdxOver = 0;
+  var allTimers = [];
+  var soundEnabled = true;
+  var thaiVoice = null;
+  var bellAnimT = 0;
+  var stepSoundTimer = 0;
+  var ambientTime = 0;
+  var sceneClouds = [];
+  var ambientFloaters = [];
+
+  // =========================================================================
+  // 4. ตัวแปรอ้างอิง DOM
+  // =========================================================================
+  var canvasEl = document.getElementById('gameCanvas');
+  var hudEl = document.getElementById('hud');
+  var hudCustomerEl = document.getElementById('hudCustomer');
+  var hudBonusScoreEl = document.getElementById('hudBonusScore');
+  var hudItemLabelEl = document.getElementById('hudItemLabel');
+  var hudPriceValEl = document.getElementById('hudPriceVal');
+  var hudPaidLabelEl = document.getElementById('hudPaidLabel');
+  var hudPaidValEl = document.getElementById('hudPaidVal');
+  var hudChangeLabelEl = document.getElementById('hudChangeLabel');
+  var hudChangeValEl = document.getElementById('hudChangeVal');
+  var toastEl = document.getElementById('toast');
+  var chipsEl = document.getElementById('chips');
+  var chipListEl = document.getElementById('chipList');
+  var btnResetEl = document.getElementById('btnReset');
+  var btnTonEl = document.getElementById('btnTon');
+  var drawerSingleWrapEl = document.getElementById('drawerSingleWrap');
+  var drawerNotesEl = document.getElementById('drawerNotes');
+  var drawerCoinsEl = document.getElementById('drawerCoins');
+  var l2SlotsBarEl = document.getElementById('l2SlotsBar');
+  var btnL2ResetEl = document.getElementById('btnL2Reset');
+  var l2SlotListEl = document.getElementById('l2SlotList');
+  var btnL2BuyEl = document.getElementById('btnL2Buy');
+  var l2MarketEl = document.getElementById('l2Market');
+  var btnHelpEl = document.getElementById('btnHelp');
+  var btnSoundToggleEl = document.getElementById('btnSoundToggle');
+  var btnVoiceReplayEl = document.getElementById('btnVoiceReplay');
+  var howtoEl = document.getElementById('howto');
+  var btnStartEl = document.getElementById('btnStart');
+  var btnResumeEl = document.getElementById('btnResume');
+  var endModalEl = document.getElementById('endModal');
+  var endTitleEl = document.getElementById('endTitle');
+  var endStarsEl = document.getElementById('endStars');
+  var endCorrectEl = document.getElementById('endCorrect');
+  var endSubEl = document.getElementById('endSub');
+  var endScoreEl = document.getElementById('endScore');
+  var endBonusEl = document.getElementById('endBonus');
+  var btnGoLevel2El = document.getElementById('btnGoLevel2');
+  var btnReplayL2El = document.getElementById('btnReplayL2');
+  var btnPlayAgainEl = document.getElementById('btnPlayAgain');
+
+  // =========================================================================
+  // 5. ฟังก์ชันช่วยเหลือวาดมุมมนด้วย arcTo (ไม่ใช้ ctx.roundRect) และปรับสี
+  // =========================================================================
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    var radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  function darkenHex(hex, factor) {
+    var clean = String(hex).replace('#', '');
+    var num = parseInt(clean, 16);
+    var r = Math.max(0, Math.min(255, Math.floor(((num >> 16) & 255) * factor)));
+    var g = Math.max(0, Math.min(255, Math.floor(((num >> 8) & 255) * factor)));
+    var b = Math.max(0, Math.min(255, Math.floor((num & 255) * factor)));
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  // =========================================================================
+  // 6. ระบบเสียงสังเคราะห์ Web Audio API + เสียง AI ผู้หญิงธรรมชาติ (Gemini TTS)
+  // =========================================================================
+  var audioCtx = null;
+  var currentAiAudio = null;
+  var currentAiSourceNode = null;
+  var speechSeqId = 0;
+  var ttsAudioCache = {};
+  var ttsInFlight = {};
+  var orderPhraseIdx = 0;
+
+  // เสียง AI ผู้หญิงธรรมชาติ (Aoede: โทนเสียงผู้หญิงอบอุ่น สดใส พูดเป็นธรรมชาติ)
+  var AI_FEMALE_VOICE = 'Aoede';
+
+  function setVoiceSpeakingUI(isSpeaking) {
+    if (!btnVoiceReplayEl) return;
+    if (isSpeaking) {
+      btnVoiceReplayEl.classList.add('speaking');
+    } else {
+      btnVoiceReplayEl.classList.remove('speaking');
+    }
+  }
+
+  function pickThaiVoice() {
+    try {
+      if (!window.speechSynthesis || !window.speechSynthesis.getVoices) return;
+      var voices = window.speechSynthesis.getVoices();
+      if (!voices || voices.length === 0) return;
+      // เลือกเสียงผู้หญิงไทยเป็นตัวสำรองกรณีออฟไลน์
+      var bestFemale = null;
+      var anyThai = null;
+      for (var i = 0; i < voices.length; i++) {
+        var v = voices[i];
+        var lang = (v.lang || '').toLowerCase();
+        var name = (v.name || '').toLowerCase();
+        if (lang === 'th-th' || lang.indexOf('th') === 0) {
+          if (!anyThai) anyThai = v;
+          if (name.indexOf('premwadee') !== -1 ||
+              name.indexOf('kanya') !== -1 ||
+              name.indexOf('narisa') !== -1 ||
+              name.indexOf('achara') !== -1 ||
+              name.indexOf('female') !== -1 ||
+              name.indexOf('google') !== -1) {
+            bestFemale = v;
+            break;
+          }
+        }
+      }
+      thaiVoice = bestFemale || anyThai;
+    } catch (e) {
+      // ข้ามหากเบราว์เซอร์ไม่รองรับ speechSynthesis
+    }
+  }
+
+  try {
+    if (window.speechSynthesis) {
+      pickThaiVoice();
+      if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+        window.speechSynthesis.onvoiceschanged = pickThaiVoice;
+      }
+    }
+  } catch (e) {
+    // ข้ามข้อผิดพลาด
+  }
+
+  function ensureAudio() {
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      pickThaiVoice();
+    } catch (e) {
+      // ข้ามหากอุปกรณ์ไม่รองรับเสียง
+    }
+  }
+
+  function stopSpeech() {
+    speechSeqId += 1;
+    setVoiceSpeakingUI(false);
+    try {
+      if (currentAiAudio) {
+        currentAiAudio.pause();
+        currentAiAudio.currentTime = 0;
+        currentAiAudio = null;
+      }
+    } catch (e) {
+      // ข้ามข้อผิดพลาด
+    }
+    try {
+      if (currentAiSourceNode) {
+        currentAiSourceNode.stop();
+        currentAiSourceNode = null;
+      }
+    } catch (e) {
+      // ข้ามข้อผิดพลาด
+    }
+    try {
+      if (window.speechSynthesis && window.speechSynthesis.cancel) {
+        window.speechSynthesis.cancel();
+      }
+    } catch (e) {
+      // ข้ามข้อผิดพลาด
+    }
+  }
+
+  // แปลง Base64 เป็น ArrayBuffer สำหรับข้อมูลเสียง PCM16 จาก Gemini TTS
+  function base64ToArrayBuffer(base64) {
+    var binaryStr = window.atob(base64);
+    var len = binaryStr.length;
+    var bytes = new Uint8Array(len);
+    for (var i = 0; i < len; i++) {
+      bytes[i] = binaryStr.charCodeAt(i);
+    }
+    return bytes.buffer;
+  }
+
+  // ห่อข้อมูล PCM 16-bit signed เป็นไฟล์ WAV เพื่อเล่นได้อย่างคมชัดทุกเบราว์เซอร์
+  function pcmToWav(pcm16, sampleRate) {
+    var numChannels = 1;
+    var bitsPerSample = 16;
+    var byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+    var blockAlign = numChannels * (bitsPerSample / 8);
+    var dataSize = pcm16.length * 2;
+    var buffer = new ArrayBuffer(44 + dataSize);
+    var view = new DataView(buffer);
+
+    function writeStr(offset, str) {
+      for (var i = 0; i < str.length; i++) {
+        view.setUint8(offset + i, str.charCodeAt(i));
+      }
+    }
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitsPerSample, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataSize, true);
+
+    var offset = 44;
+    for (var i = 0; i < pcm16.length; i++) {
+      view.setInt16(offset, pcm16[i], true);
+      offset += 2;
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  function buildTtsPrompt(text, styleKey) {
+    var styles = {
+      order: 'Say warmly, naturally, and clearly in Thai like a friendly young Thai woman ordering at a cute shop, crisp natural pacing: ',
+      praise: 'Say happily and warmly in Thai like a kind young Thai woman: ',
+      hint: 'Say softly and gently in Thai like a warm older sister: ',
+      bye: 'Say sweetly and warmly in Thai like a friendly young Thai woman: '
+    };
+    var prefix = styles[styleKey] || styles.order;
+    return prefix + text;
+  }
+
+  // เรียก Gemini TTS API พร้อม Exponential Backoff (รองรับ seqId === null สำหรับเตรียมเสียงล่วงหน้า)
+  async function fetchAiFemaleAudio(text, styleKey, seqId) {
+    var cacheKey = (styleKey || 'order') + '::' + text;
+    if (ttsAudioCache[cacheKey]) {
+      return ttsAudioCache[cacheKey];
+    }
+    if (ttsInFlight[cacheKey]) {
+      return ttsInFlight[cacheKey];
+    }
+
+    var apiKey = '';
+    var apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + apiKey;
+    var payload = {
+      contents: [{
+        parts: [{ text: buildTtsPrompt(text, styleKey) }]
+      }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: AI_FEMALE_VOICE }
+          }
+        }
+      },
+      model: 'gemini-2.5-flash-preview-tts'
+    };
+
+    var promise = (async function () {
+      var delays = [1000, 2000];
+      for (var attempt = 0; attempt <= delays.length; attempt++) {
+        if ((seqId !== null && seqId !== speechSeqId) || !soundEnabled) return null;
+        try {
+          var response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            if (attempt < delays.length) {
+              await new Promise(function (resolve) { setTimeout(resolve, delays[attempt]); });
+              continue;
+            }
+            return null;
+          }
+
+          var result = await response.json();
+          var part = result && result.candidates && result.candidates[0] &&
+            result.candidates[0].content && result.candidates[0].content.parts &&
+            result.candidates[0].content.parts[0];
+          var audioData = part && part.inlineData && part.inlineData.data;
+          var mimeType = part && part.inlineData && part.inlineData.mimeType;
+
+          if (audioData && mimeType && mimeType.indexOf('audio/') === 0) {
+            var rateMatch = mimeType.match(/rate=(\d+)/);
+            var sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+            var pcmBuffer = base64ToArrayBuffer(audioData);
+            var pcm16 = new Int16Array(pcmBuffer);
+            var wavBlob = pcmToWav(pcm16, sampleRate);
+            var audioUrl = URL.createObjectURL(wavBlob);
+            var entry = { url: audioUrl, pcm16: pcm16, sampleRate: sampleRate };
+            ttsAudioCache[cacheKey] = entry;
+            return entry;
+          }
+          return null;
+        } catch (err) {
+          if (attempt < delays.length) {
+            await new Promise(function (resolve) { setTimeout(resolve, delays[attempt]); });
+            continue;
+          }
+          return null;
+        }
+      }
+      return null;
+    })();
+
+    ttsInFlight[cacheKey] = promise;
+    try {
+      return await promise;
+    } finally {
+      delete ttsInFlight[cacheKey];
+    }
+  }
+
+  function prefetchAiFemaleAudio(text, styleKey) {
+    if (!soundEnabled || !text) return;
+    fetchAiFemaleAudio(text, styleKey || 'order', null).catch(function () {});
+  }
+
+  function playPcmViaAudioCtx(entry, seqId) {
+    if (!audioCtx || !entry || !entry.pcm16 || seqId !== speechSeqId) return false;
+    try {
+      var buf = audioCtx.createBuffer(1, entry.pcm16.length, entry.sampleRate);
+      var ch = buf.getChannelData(0);
+      for (var i = 0; i < entry.pcm16.length; i++) {
+        ch[i] = entry.pcm16[i] / 32768.0;
+      }
+      var src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      src.onended = function () {
+        if (seqId === speechSeqId) {
+          currentAiSourceNode = null;
+          setVoiceSpeakingUI(false);
+        }
+      };
+      currentAiSourceNode = src;
+      src.start(0);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function speakFallbackBrowserFemale(text, seqId) {
+    if (!soundEnabled || !text || seqId !== speechSeqId) return;
+    try {
+      if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance === 'undefined') {
+        setVoiceSpeakingUI(false);
+        return;
+      }
+      window.speechSynthesis.cancel();
+      var utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'th-TH';
+      if (!thaiVoice) pickThaiVoice();
+      if (thaiVoice) utter.voice = thaiVoice;
+      utter.pitch = 1.12;
+      utter.rate = 0.96;
+      utter.volume = 1.0;
+      utter.onend = function () {
+        if (seqId === speechSeqId) setVoiceSpeakingUI(false);
+      };
+      utter.onerror = function () {
+        if (seqId === speechSeqId) setVoiceSpeakingUI(false);
+      };
+      window.speechSynthesis.speak(utter);
+    } catch (e) {
+      setVoiceSpeakingUI(false);
+    }
+  }
+
+  function speakThai(text, styleKey) {
+    if (!soundEnabled || !text) return;
+    stopSpeech();
+    var mySeq = speechSeqId;
+    var mode = (typeof styleKey === 'string' && styleKey) ? styleKey : 'order';
+    setVoiceSpeakingUI(true);
+
+    fetchAiFemaleAudio(text, mode, mySeq).then(function (entry) {
+      if (mySeq !== speechSeqId || !soundEnabled || gameState === 'PAUSED') {
+        setVoiceSpeakingUI(false);
+        return;
+      }
+      if (entry && entry.url) {
+        try {
+          var audio = new Audio(entry.url);
+          currentAiAudio = audio;
+          audio.onended = function () {
+            if (mySeq === speechSeqId) {
+              currentAiAudio = null;
+              setVoiceSpeakingUI(false);
+            }
+          };
+          audio.onerror = function () {
+            if (mySeq === speechSeqId) {
+              currentAiAudio = null;
+              if (!playPcmViaAudioCtx(entry, mySeq)) {
+                speakFallbackBrowserFemale(text, mySeq);
+              }
+            }
+          };
+          var playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(function () {
+              if (mySeq !== speechSeqId) return;
+              currentAiAudio = null;
+              if (!playPcmViaAudioCtx(entry, mySeq)) {
+                speakFallbackBrowserFemale(text, mySeq);
+              }
+            });
+          }
+          return;
+        } catch (e) {
+          if (playPcmViaAudioCtx(entry, mySeq)) return;
+        }
+      }
+      speakFallbackBrowserFemale(text, mySeq);
+    }).catch(function () {
+      if (mySeq === speechSeqId && soundEnabled) {
+        speakFallbackBrowserFemale(text, mySeq);
+      } else {
+        setVoiceSpeakingUI(false);
+      }
+    });
+  }
+
+  function priceLabelToTh(label) {
+    return String(label)
+      .replace(' ฿', ' บาท')
+      .replace('.25 บาท', ' บาท 25 สตางค์')
+      .replace('.50 บาท', ' บาท 50 สตางค์')
+      .replace('.75 บาท', ' บาท 75 สตางค์');
+  }
+
+  // พูดกระชับเฉพาะสิ่งที่จะซื้อและราคาเท่านั้น
+  function buildOrderSpeech(rec) {
+    if (!rec) return '';
+    var spec = getItemVisualSpec(rec);
+
+    if (spec.mode === 'single') {
+      return 'ขอซื้อ' + spec.name + ' ราคา ' + fmtTh(rec.priceSt) + ' ค่ะ';
+    }
+    if (spec.mode === 'multi') {
+      var unitPriceSt = Math.round(rec.priceSt / Math.max(1, spec.count));
+      var unitName = (spec.header || 'ชิ้นละ');
+      var itemName = spec.shortName || rec.name.split(' ')[0];
+      var unitOnly = unitName.replace('ละ', '');
+      return 'ขอซื้อ' + itemName + ' ' + spec.count + ' ' + unitOnly + ' ' + unitName + ' ' + fmtTh(unitPriceSt) + ' ค่ะ';
+    }
+    if (spec.mode === 'pair' && spec.items && spec.items.length >= 2) {
+      var p1 = spec.items[0];
+      var p2 = spec.items[1];
+      return 'ขอซื้อ' + p1.name + ' ' + priceLabelToTh(p1.priceLabel) + ' กับ' + p2.name + ' ' + priceLabelToTh(p2.priceLabel) + ' ค่ะ';
+    }
+    if (spec.mode === 'trio' && spec.items && spec.items.length >= 3) {
+      var parts = [];
+      for (var i = 0; i < 3; i++) {
+        var it = spec.items[i];
+        parts.push(it.name + ' ' + priceLabelToTh(it.priceLabel));
+      }
+      return 'ขอซื้อ' + parts[0] + ' ' + parts[1] + ' และ' + parts[2] + ' ค่ะ';
+    }
+    return 'ขอซื้อ' + rec.name + ' ราคา ' + fmtTh(rec.priceSt) + ' ค่ะ';
+  }
+
+  function buildL2OrderSpeech(rec) {
+    if (!rec) return '';
+    return 'มีงบ ' + fmtTh(rec.budgetSt) + ' ซื้อได้ ' + rec.maxSlots + ' ช่องค่ะ';
+  }
+
+  function playTone(type, freqStart, freqEnd, duration, gainVal, delaySec) {
+    if (!soundEnabled || !audioCtx) return;
+    try {
+      var now = audioCtx.currentTime + (delaySec || 0);
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch (e) {
+      // ข้ามข้อผิดพลาดของเสียง
+    }
+  }
+
+  // เสียงกดกริ่งเคาน์เตอร์ร้าน ("ติ๊ง!" โทนโลหะใสกังวาน)
+  function playServiceBellSound() {
+    if (!soundEnabled || !audioCtx) return;
+    try {
+      var now = audioCtx.currentTime;
+      // เสียงคลิกตอนนิ้วกดปุ่มกริ่ง
+      playTone('triangle', 480, 180, 0.04, 0.14, 0);
+      // ฮาร์มอนิกของระฆังทองเหลือง
+      var freqs = [1567.98, 3135.96, 4698.63, 2349.32];
+      var gains = [0.22, 0.12, 0.06, 0.08];
+      var durs  = [0.95, 0.65, 0.35, 0.50];
+      for (var i = 0; i < freqs.length; i++) {
+        var osc = audioCtx.createOscillator();
+        var g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freqs[i], now + 0.015);
+        g.gain.setValueAtTime(0.0001, now + 0.015);
+        g.gain.linearRampToValueAtTime(gains[i], now + 0.024);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.024 + durs[i]);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now + 0.015);
+        osc.stop(now + 0.04 + durs[i]);
+      }
+    } catch (e) {
+      // ข้ามข้อผิดพลาด
+    }
+  }
+
+  function playFootstepSound() {
+    playTone('triangle', 220, 130, 0.055, 0.055, 0);
+  }
+
+  function playCoinSound() {
+    playTone('sine', 988, 1568, 0.14, 0.16, 0);
+  }
+
+  function playNoteSound() {
+    playTone('triangle', 600, 600, 0.11, 0.14, 0);
+  }
+
+  function playMoneySound(st) {
+    var d = DENOM_MAP[st];
+    if (d && d[1] === 'note') {
+      playNoteSound();
+    } else {
+      playCoinSound();
+    }
+  }
+
+  function playDingSound() {
+    playTone('sine', 1046, 1318, 0.18, 0.14, 0);
+    playTone('sine', 1568, 1568, 0.24, 0.12, 0.1);
+  }
+
+  function playCountTone(step) {
+    var freq = 660 * Math.pow(1.06, step);
+    playTone('sine', freq, freq, 0.18, 0.16, 0);
+  }
+
+  function playSuccessChord() {
+    playTone('sine', 523.25, 523.25, 0.22, 0.14, 0);
+    playTone('sine', 659.25, 659.25, 0.22, 0.14, 0.09);
+    playTone('sine', 783.99, 783.99, 0.26, 0.14, 0.18);
+    playTone('sine', 1046.5, 1046.5, 0.36, 0.16, 0.27);
+  }
+
+  function playCuriousSound() {
+    playTone('triangle', 300, 420, 0.24, 0.14, 0);
+  }
+
+  // =========================================================================
+  // 7. แถบแจ้งเตือน Toast และปรับขนาดตัวอักษรใน HUD ไม่ให้ล้น
+  // =========================================================================
+  function showToast(text, duration) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    toastTimer = duration || 2.2;
+  }
+
+  function hideToast() {
+    toastEl.classList.remove('show');
+    toastTimer = 0;
+  }
+
+  function fitTextToBox(el) {
+    el.style.fontSize = '';
+    var maxW = el.clientWidth;
+    if (maxW <= 0) return;
+    var cs = window.getComputedStyle(el);
+    var size = parseFloat(cs.fontSize) || 24;
+    var guard = 0;
+    while (el.scrollWidth > maxW + 1 && size > 12 && guard < 25) {
+      size -= 1;
+      el.style.fontSize = size + 'px';
+      guard++;
+    }
+  }
+
+  function fitAllHudValues() {
+    fitTextToBox(hudPriceValEl);
+    fitTextToBox(hudPaidValEl);
+    fitTextToBox(hudChangeValEl);
+  }
+
+  // =========================================================================
+  // 8. ฉาก 3 มิติ, ร้านค้าพาสเทล, ของตกแต่ง, ป้ายราคา 3 มิติ และชั้นวางเลเวล 2
+  // =========================================================================
+  var renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = false;
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xffe9d6);
+  scene.fog = new THREE.Fog(0xffe9d6, 12, 34);
+
+  var camera = new THREE.PerspectiveCamera(50, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 100);
+
+  var hemiLight = new THREE.HemisphereLight(0xfff5e6, 0xe8c9a8, 0.7);
+  scene.add(hemiLight);
+
+  var dirLight = new THREE.DirectionalLight(0xfff1dc, 0.4);
+  dirLight.position.set(7, 22, 12);
+  scene.add(dirLight);
+
+  // พื้นถนนพาสเทล (ใช้ MeshBasicMaterial สีตรงไม่ติดแสง)
+  var floorGeo = new THREE.PlaneGeometry(16, 60);
+  var floorMat = new THREE.MeshBasicMaterial({ color: 0xf6d7b8 });
+  var floorMesh = new THREE.Mesh(floorGeo, floorMat);
+  floorMesh.rotation.x = -Math.PI / 2;
+  floorMesh.position.set(0, 0, -20);
+  scene.add(floorMesh);
+
+  var pathGeo = new THREE.PlaneGeometry(3.2, 40);
+  var pathMat = new THREE.MeshBasicMaterial({ color: 0xfae3ca });
+  var pathMesh = new THREE.Mesh(pathGeo, pathMat);
+  pathMesh.rotation.x = -Math.PI / 2;
+  pathMesh.position.set(0, 0.005, -15);
+  scene.add(pathMesh);
+
+  // แผ่นทางเดินสีครีมน่ารัก
+  var stepTileGeo = new THREE.CircleGeometry(0.45, 16);
+  var stepTileMat = new THREE.MeshBasicMaterial({ color: 0xfff3e2 });
+  for (var stIdx = 0; stIdx < 7; stIdx++) {
+    var tile = new THREE.Mesh(stepTileGeo, stepTileMat);
+    tile.rotation.x = -Math.PI / 2;
+    tile.position.set((stIdx % 2 === 0 ? -0.25 : 0.25), 0.01, -1.5 - stIdx * 1.45);
+    scene.add(tile);
+  }
+
+  // ตึกแถวพาสเทลสองข้างถนน
+  function makeBuildingTexture(bgHex, roofHex, winHex) {
+    var c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = roofHex;
+    ctx.fillRect(0, 0, 256, 36);
+    ctx.fillStyle = winHex;
+    drawRoundRect(ctx, 34, 62, 66, 62, 14);
+    ctx.fill();
+    drawRoundRect(ctx, 156, 62, 66, 62, 14);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    drawRoundRect(ctx, 34, 62, 66, 62, 14);
+    ctx.stroke();
+    drawRoundRect(ctx, 156, 62, 66, 62, 14);
+    ctx.stroke();
+    // กล่องดอกไม้ใต้หน้าต่าง
+    ctx.fillStyle = roofHex;
+    drawRoundRect(ctx, 32, 126, 70, 14, 5);
+    ctx.fill();
+    drawRoundRect(ctx, 154, 126, 70, 14, 5);
+    ctx.fill();
+    // ประตูร้านโค้งมน
+    ctx.fillStyle = '#fff8ec';
+    drawRoundRect(ctx, 94, 156, 68, 100, 18);
+    ctx.fill();
+    ctx.strokeStyle = roofHex;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    return new THREE.CanvasTexture(c);
+  }
+
+  var bldgGeo = new THREE.BoxGeometry(3, 4, 5);
+  var bldgSpecs = [
+    { x: -5.2, z: -4,  bg: '#ffdce6', roof: '#ffadc4', win: '#e4f4ff' },
+    { x:  5.2, z: -4,  bg: '#d9f0ff', roof: '#9fd3ff', win: '#fff7d6' },
+    { x: -5.2, z: -10, bg: '#fff2cc', roof: '#ffd17a', win: '#e6f7ee' },
+    { x:  5.2, z: -10, bg: '#e6dcff', roof: '#c4b0ff', win: '#fff4d6' }
+  ];
+  for (var bi = 0; bi < bldgSpecs.length; bi++) {
+    var bs = bldgSpecs[bi];
+    var bTex = makeBuildingTexture(bs.bg, bs.roof, bs.win);
+    var bSideMat = new THREE.MeshBasicMaterial({ map: bTex });
+    var bSolidMat = new THREE.MeshBasicMaterial({ color: bs.bg });
+    var bTopMat = new THREE.MeshBasicMaterial({ color: bs.roof });
+    var bMesh = new THREE.Mesh(bldgGeo, [bSideMat, bSideMat, bTopMat, bSolidMat, bSideMat, bSideMat]);
+    bMesh.position.set(bs.x, 2, bs.z);
+    scene.add(bMesh);
+  }
+
+  // ต้นไม้พุ่มพาสเทลและโคมไฟริมทาง
+  var trunkGeo = new THREE.CylinderGeometry(0.11, 0.14, 0.65, 10);
+  var trunkMat = new THREE.MeshBasicMaterial({ color: 0xcfa078 });
+  var leafGeo = new THREE.SphereGeometry(0.48, 14, 12);
+  var leafMats = [
+    new THREE.MeshBasicMaterial({ color: 0xa8e6cf }),
+    new THREE.MeshBasicMaterial({ color: 0xffd3b6 }),
+    new THREE.MeshBasicMaterial({ color: 0xc5e8b7 })
+  ];
+  var treePositions = [[-3.1, -3.2], [3.1, -3.2], [-3.2, -7.8], [3.2, -7.8]];
+  for (var ti = 0; ti < treePositions.length; ti++) {
+    var tGrp = new THREE.Group();
+    var trk = new THREE.Mesh(trunkGeo, trunkMat);
+    trk.position.y = 0.32;
+    tGrp.add(trk);
+    var lf1 = new THREE.Mesh(leafGeo, leafMats[ti % leafMats.length]);
+    lf1.position.y = 0.92;
+    tGrp.add(lf1);
+    var lf2 = new THREE.Mesh(leafGeo, leafMats[(ti + 1) % leafMats.length]);
+    lf2.scale.setScalar(0.68);
+    lf2.position.set(0.24, 1.18, 0.1);
+    tGrp.add(lf2);
+    tGrp.position.set(treePositions[ti][0], 0, treePositions[ti][1]);
+    scene.add(tGrp);
+  }
+
+  // ก้อนเมฆนุ่มฟูและประกายพาสเทลลอยช้า ๆ บนท้องฟ้า
+  var cloudMat = new THREE.MeshBasicMaterial({ color: 0xfffaf4 });
+  var cloudBallGeo = new THREE.SphereGeometry(0.55, 12, 10);
+  var cloudSpecs = [
+    { x: -5.5, y: 4.5, z: -13, s: 1.0, spd: 0.16, ph: 0.2 },
+    { x:  1.2, y: 5.0, z: -15, s: 1.2, spd: 0.12, ph: 1.5 },
+    { x:  6.0, y: 4.3, z: -12, s: 0.9, spd: 0.19, ph: 3.1 }
+  ];
+  for (var cli = 0; cli < cloudSpecs.length; cli++) {
+    var cs = cloudSpecs[cli];
+    var cGrp = new THREE.Group();
+    var cb1 = new THREE.Mesh(cloudBallGeo, cloudMat);
+    var cb2 = new THREE.Mesh(cloudBallGeo, cloudMat);
+    cb2.scale.setScalar(0.76);
+    cb2.position.set(-0.55, -0.08, 0.05);
+    var cb3 = new THREE.Mesh(cloudBallGeo, cloudMat);
+    cb3.scale.setScalar(0.72);
+    cb3.position.set(0.55, -0.1, 0.04);
+    cGrp.add(cb1, cb2, cb3);
+    cGrp.scale.setScalar(cs.s);
+    cGrp.position.set(cs.x, cs.y, cs.z);
+    scene.add(cGrp);
+    sceneClouds.push({ mesh: cGrp, spd: cs.spd, baseY: cs.y, phase: cs.ph });
+  }
+
+  var floaterGeo = new THREE.OctahedronGeometry(0.06, 0);
+  var floaterColors = [0xffc6d9, 0xffe49e, 0xb8f0e2, 0xc9e4ff];
+  for (var fi = 0; fi < 10; fi++) {
+    var fMat = new THREE.MeshBasicMaterial({ color: floaterColors[fi % floaterColors.length] });
+    var fm = new THREE.Mesh(floaterGeo, fMat);
+    var fx = (fi % 2 === 0 ? -1 : 1) * (1.8 + (fi % 4) * 0.7);
+    var fy = 2.0 + (fi % 3) * 0.7;
+    var fz = -3.0 - fi * 0.65;
+    fm.position.set(fx, fy, fz);
+    scene.add(fm);
+    ambientFloaters.push({ mesh: fm, baseX: fx, baseY: fy, spd: 0.9 + (fi % 3) * 0.35, phase: fi * 0.8 });
+  }
+
+  // เคาน์เตอร์ลายทางชมพู-ขาว 6 แถบ + แผ่นบนสีครีม + กันสาด 8 แถบ
+  function makeStripeTexture(stripes, c1, c2) {
+    var c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    var ctx = c.getContext('2d');
+    var sw = c.width / stripes;
+    for (var i = 0; i < stripes; i++) {
+      ctx.fillStyle = (i % 2 === 0) ? c1 : c2;
+      ctx.fillRect(i * sw, 0, sw + 1, c.height);
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  var counterFrontTex = makeStripeTexture(6, '#ffb4c8', '#ffffff');
+  var counterFrontMat = new THREE.MeshBasicMaterial({ map: counterFrontTex });
+  var counterSideMat = new THREE.MeshBasicMaterial({ color: 0xffd1de });
+  var counterGeo = new THREE.BoxGeometry(5, 1, 1);
+  var counterMesh = new THREE.Mesh(counterGeo, [
+    counterSideMat, counterSideMat, counterSideMat, counterSideMat, counterFrontMat, counterFrontMat
+  ]);
+  counterMesh.position.set(0, 0.5, 1.1);
+  scene.add(counterMesh);
+
+  var counterTopGeo = new THREE.BoxGeometry(5.2, 0.08, 1.2);
+  var counterTopMat = new THREE.MeshBasicMaterial({ color: 0xfff7ec });
+  var counterTopMesh = new THREE.Mesh(counterTopGeo, counterTopMat);
+  counterTopMesh.position.set(0, 1.04, 1.1);
+  scene.add(counterTopMesh);
+
+  var awningTex = makeStripeTexture(8, '#ffb4c8', '#ffffff');
+  var awningMat = new THREE.MeshBasicMaterial({ map: awningTex, side: THREE.DoubleSide });
+  var awningGeo = new THREE.BoxGeometry(5.6, 0.12, 1.35);
+  var awningMesh = new THREE.Mesh(awningGeo, awningMat);
+  awningMesh.position.set(0, 2.6, 1.15);
+  awningMesh.rotation.x = 0.24;
+  scene.add(awningMesh);
+
+  // ชายระบายโค้งและธงราวพาสเทลใต้กันสาด
+  var scallopGeo = new THREE.CircleGeometry(0.18, 12);
+  for (var sc = 0; sc < 14; sc++) {
+    var scMat = new THREE.MeshBasicMaterial({ color: sc % 2 === 0 ? 0xffb4c8 : 0xffffff, side: THREE.DoubleSide });
+    var scMesh = new THREE.Mesh(scallopGeo, scMat);
+    scMesh.position.set(-2.6 + sc * 0.4, 2.41, 1.79);
+    scene.add(scMesh);
+  }
+
+  var flagGeo = new THREE.ConeGeometry(0.12, 0.22, 3);
+  var flagCols = [0xffb4c8, 0xffe49e, 0x9fe8d4, 0xb8dcff, 0xd8c4ff];
+  for (var fl = 0; fl < 11; fl++) {
+    var flagM = new THREE.Mesh(flagGeo, new THREE.MeshBasicMaterial({ color: flagCols[fl % flagCols.length] }));
+    var fxPos = -2.2 + fl * 0.44;
+    var sag = Math.cos((fxPos / 2.4) * Math.PI * 0.5) * 0.14;
+    flagM.position.set(fxPos, 2.34 - sag, 1.72);
+    flagM.rotation.z = Math.PI;
+    scene.add(flagM);
+  }
+
+  // เสาค้ำกันสาด
+  var poleGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.6, 12);
+  var poleMat = new THREE.MeshBasicMaterial({ color: 0xffe0eb });
+  var poleL = new THREE.Mesh(poleGeo, poleMat);
+  poleL.position.set(-2.45, 1.82, 1.05);
+  scene.add(poleL);
+  var poleR = new THREE.Mesh(poleGeo, poleMat);
+  poleR.position.set(2.45, 1.82, 1.05);
+  scene.add(poleR);
+
+  // ของตกแต่งบนมุมเคาน์เตอร์: กริ่งทองเหลือง (bellGrp, bellBtn) + กระถางดอกไม้ + โหลลูกกวาด
+  var bellGrp = new THREE.Group();
+  var bellBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.13, 0.15, 0.04, 18),
+    new THREE.MeshLambertMaterial({ color: 0x6b4c3b })
+  );
+  bellBase.position.y = 0.02;
+  bellGrp.add(bellBase);
+  var bellDome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    new THREE.MeshLambertMaterial({ color: 0xf7cf52 })
+  );
+  bellDome.position.y = 0.035;
+  bellGrp.add(bellDome);
+  var bellBtn = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12),
+    new THREE.MeshLambertMaterial({ color: 0xfff3b0 })
+  );
+  bellBtn.position.y = 0.145;
+  bellGrp.add(bellBtn);
+  bellGrp.position.set(1.58, 1.08, 0.92);
+  scene.add(bellGrp);
+
+  // กระถางดอกไม้เล็กทางขวาสุดของเคาน์เตอร์
+  var potGrp = new THREE.Group();
+  var potMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.1, 0.18, 14),
+    new THREE.MeshBasicMaterial({ color: 0xffb4c8 })
+  );
+  potMesh.position.y = 0.09;
+  potGrp.add(potMesh);
+  var stemMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.015, 0.015, 0.16, 8),
+    new THREE.MeshBasicMaterial({ color: 0x76c893 })
+  );
+  stemMesh.position.y = 0.22;
+  potGrp.add(stemMesh);
+  var flCenter = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffe066 })
+  );
+  flCenter.position.y = 0.31;
+  potGrp.add(flCenter);
+  var petalMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  var petalGeo = new THREE.SphereGeometry(0.04, 8, 8);
+  for (var pt = 0; pt < 5; pt++) {
+    var ang = (pt * Math.PI * 2) / 5;
+    var pet = new THREE.Mesh(petalGeo, petalMat);
+    pet.position.set(Math.cos(ang) * 0.065, 0.31, Math.sin(ang) * 0.065);
+    potGrp.add(pet);
+  }
+  potGrp.position.set(2.08, 1.08, 0.95);
+  scene.add(potGrp);
+
+  // โหลลูกกวาดทางซ้ายสุดของเคาน์เตอร์
+  var jarGrp = new THREE.Group();
+  var jarBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.12, 0.22, 14),
+    new THREE.MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: 0.72 })
+  );
+  jarBody.position.y = 0.11;
+  jarGrp.add(jarBody);
+  var jarLid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.13, 0.13, 0.04, 14),
+    new THREE.MeshBasicMaterial({ color: 0xff9eb5 })
+  );
+  jarLid.position.y = 0.23;
+  jarGrp.add(jarLid);
+  var candyColors = [0xff8fab, 0xffd166, 0x80ed99, 0x90dbf4];
+  for (var cnd = 0; cnd < 4; cnd++) {
+    var cm = new THREE.Mesh(
+      new THREE.SphereGeometry(0.042, 8, 8),
+      new THREE.MeshBasicMaterial({ color: candyColors[cnd] })
+    );
+    cm.position.set((cnd % 2 === 0 ? -0.04 : 0.04), 0.06 + Math.floor(cnd / 2) * 0.07, (cnd % 2 === 0 ? 0.03 : -0.03));
+    jarGrp.add(cm);
+  }
+  jarGrp.position.set(-2.12, 1.08, 0.94);
+  scene.add(jarGrp);
+
+  // จานวางเงินทอน + ผ้ารองจานลูกไม้ (MeshBasicMaterial)
+  var doilyGeo = new THREE.CircleGeometry(0.5, 24);
+  var doilyMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+  var doilyMesh = new THREE.Mesh(doilyGeo, doilyMat);
+  doilyMesh.rotation.x = -Math.PI / 2;
+  doilyMesh.position.set(0, 1.083, 1.0);
+  scene.add(doilyMesh);
+
+  var plateGeo = new THREE.CylinderGeometry(0.42, 0.38, 0.05, 28);
+  var plateMat = new THREE.MeshBasicMaterial({ color: 0xfff1c9 });
+  var plateMesh = new THREE.Mesh(plateGeo, plateMat);
+  plateMesh.position.set(0, 1.12, 1.0);
+  scene.add(plateMesh);
+
+  var plateInnerGeo = new THREE.CircleGeometry(0.35, 28);
+  var plateInnerMat = new THREE.MeshBasicMaterial({ color: 0xfff9e6 });
+  var plateInnerMesh = new THREE.Mesh(plateInnerGeo, plateInnerMat);
+  plateInnerMesh.rotation.x = -Math.PI / 2;
+  plateInnerMesh.position.set(0, 1.147, 1.0);
+  scene.add(plateInnerMesh);
+
+  // กล่องคำพูด 512x225 (PlaneGeometry(1.5, 0.66), depthTest: false, renderOrder 5)
+  var speechCanvas = document.createElement('canvas');
+  speechCanvas.width = 512;
+  speechCanvas.height = 225;
+  var speechCtx = speechCanvas.getContext('2d');
+  var speechTex = new THREE.CanvasTexture(speechCanvas);
+  var speechMat = new THREE.MeshBasicMaterial({
+    map: speechTex,
+    transparent: true,
+    depthTest: false
+  });
+  var speechGeo = new THREE.PlaneGeometry(1.5, 0.66);
+  var speechMesh = new THREE.Mesh(speechGeo, speechMat);
+  speechMesh.renderOrder = 5;
+  speechMesh.visible = false;
+  scene.add(speechMesh);
+
+  function setSpeechBubble(text, isBigEmoji) {
+    if (!text) {
+      speechMesh.visible = false;
+      return;
+    }
+    var ctx = speechCtx;
+    ctx.clearRect(0, 0, 512, 225);
+
+    var bx = 12, by = 12, bw = 488, bh = 166, br = 36;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ffb4c8';
+    ctx.lineWidth = 8;
+    drawRoundRect(ctx, bx, by, bw, bh, br);
+    ctx.fill();
+    ctx.stroke();
+
+    // หางชี้ลง
+    ctx.beginPath();
+    ctx.moveTo(222, by + bh - 4);
+    ctx.lineTo(256, 214);
+    ctx.lineTo(290, by + bh - 4);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(220, by + bh);
+    ctx.lineTo(256, 214);
+    ctx.lineTo(292, by + bh);
+    ctx.strokeStyle = '#ffb4c8';
+    ctx.lineWidth = 8;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(225, by + bh - 10, 62, 14);
+
+    ctx.fillStyle = '#5a4370';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var fontSize = isBigEmoji ? 74 : 46;
+    var fontStack = isBigEmoji ? 'sans-serif' : FONT;
+    ctx.font = '700 ' + fontSize + 'px ' + fontStack;
+    while (ctx.measureText(text).width > 460 && fontSize > 16) {
+      fontSize -= 2;
+      ctx.font = '700 ' + fontSize + 'px ' + fontStack;
+    }
+    ctx.fillText(text, 256, by + bh / 2 + 2);
+
+    speechTex.needsUpdate = true;
+    speechMesh.visible = true;
+  }
+
+  // เครื่องหมาย "?" ตอนลูกค้าสงสัย (REACT / L2_REACT)
+  var qMarkCanvas = document.createElement('canvas');
+  qMarkCanvas.width = 128;
+  qMarkCanvas.height = 128;
+  var qMarkCtx = qMarkCanvas.getContext('2d');
+  qMarkCtx.clearRect(0, 0, 128, 128);
+  qMarkCtx.fillStyle = '#fff4d6';
+  qMarkCtx.beginPath();
+  qMarkCtx.arc(64, 64, 52, 0, Math.PI * 2);
+  qMarkCtx.fill();
+  qMarkCtx.strokeStyle = '#f2c94c';
+  qMarkCtx.lineWidth = 8;
+  qMarkCtx.stroke();
+  qMarkCtx.fillStyle = '#5a4370';
+  qMarkCtx.font = '700 68px ' + FONT;
+  qMarkCtx.textAlign = 'center';
+  qMarkCtx.textBaseline = 'middle';
+  qMarkCtx.fillText('?', 64, 68);
+  var qMarkTex = new THREE.CanvasTexture(qMarkCanvas);
+  var qMarkMat = new THREE.MeshBasicMaterial({ map: qMarkTex, transparent: true, depthTest: false });
+  questionMarkSprite = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), qMarkMat);
+  questionMarkSprite.renderOrder = 6;
+  questionMarkSprite.visible = false;
+  scene.add(questionMarkSprite);
+
+  // =========================================================================
+  // 8B. โซนแสดงสินค้าและป้ายราคา 3 มิติทางด้านซ้ายของตัวสินค้า (เลเวล 1)
+  // =========================================================================
+  var productShowcaseGroup = new THREE.Group();
+  productShowcaseGroup.position.set(-1.12, 1.08, 1.0);
+  productShowcaseGroup.visible = false;
+  scene.add(productShowcaseGroup);
+  var showcaseBaseScale = 1.0;
+
+  var tagBaseGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.03, 14);
+  var tagBaseMat = new THREE.MeshBasicMaterial({ color: 0xe6b89c });
+  var tagPostGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.16, 10);
+  var tagBoardGeo = new THREE.BoxGeometry(0.46, 0.34, 0.024);
+  var tagBoardMat = new THREE.MeshBasicMaterial({ color: 0xffb4c8 });
+  var tagClipMat = new THREE.MeshBasicMaterial({ color: 0xf2c94c });
+  var tagFaceGeo = new THREE.PlaneGeometry(0.43, 0.31);
+
+  var prodBaseGeo = new THREE.BoxGeometry(0.44, 0.03, 0.16);
+  var prodBaseMat = new THREE.MeshBasicMaterial({ color: 0xffe4c4 });
+  var prodBoardGeo = new THREE.BoxGeometry(0.46, 0.46, 0.026);
+  var prodBoardMat = new THREE.MeshBasicMaterial({ color: 0xffc6d9 });
+  var prodFaceGeo = new THREE.PlaneGeometry(0.43, 0.43);
+
+  function createPriceTagSlot() {
+    var grp = new THREE.Group();
+    var base = new THREE.Mesh(tagBaseGeo, tagBaseMat);
+    base.position.y = 0.015;
+    grp.add(base);
+    var post = new THREE.Mesh(tagPostGeo, tagBaseMat);
+    post.position.y = 0.09;
+    grp.add(post);
+
+    var head = new THREE.Group();
+    head.position.set(0, 0.28, 0);
+    head.rotation.x = -0.14;
+    var board = new THREE.Mesh(tagBoardGeo, tagBoardMat);
+    head.add(board);
+    var clip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), tagClipMat);
+    clip.position.set(0, 0.17, 0.014);
+    head.add(clip);
+
+    var c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 184;
+    var ctx = c.getContext('2d');
+    var tex = new THREE.CanvasTexture(c);
+    var face = new THREE.Mesh(tagFaceGeo, new THREE.MeshBasicMaterial({ map: tex }));
+    face.position.z = 0.014;
+    head.add(face);
+    grp.add(head);
+
+    return { group: grp, canvas: c, ctx: ctx, tex: tex };
+  }
+
+  function drawPriceTag(slot, topLabel, bigPrice, subLabel) {
+    var ctx = slot.ctx;
+    ctx.clearRect(0, 0, 256, 184);
+    ctx.fillStyle = '#fffdf8';
+    drawRoundRect(ctx, 4, 4, 248, 176, 24);
+    ctx.fill();
+    ctx.strokeStyle = '#ffb4c8';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff9eb5';
+    drawRoundRect(ctx, 18, 16, 220, 40, 14);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var topFont = 24;
+    ctx.font = '700 ' + topFont + 'px ' + FONT;
+    while (ctx.measureText(topLabel).width > 204 && topFont > 14) {
+      topFont -= 2;
+      ctx.font = '700 ' + topFont + 'px ' + FONT;
+    }
+    ctx.fillText(topLabel, 128, 37);
+
+    ctx.fillStyle = '#5a4370';
+    var bigFont = subLabel ? 52 : 62;
+    ctx.font = '700 ' + bigFont + 'px ' + FONT;
+    while (ctx.measureText(bigPrice).width > 224 && bigFont > 24) {
+      bigFont -= 2;
+      ctx.font = '700 ' + bigFont + 'px ' + FONT;
+    }
+    ctx.fillText(bigPrice, 128, subLabel ? 102 : 114);
+
+    if (subLabel) {
+      ctx.fillStyle = '#dd7f00';
+      ctx.font = '700 24px ' + FONT;
+      ctx.fillText(subLabel, 128, 150);
+    }
+    slot.tex.needsUpdate = true;
+  }
+
+  function createProductCardSlot() {
+    var grp = new THREE.Group();
+    var base = new THREE.Mesh(prodBaseGeo, prodBaseMat);
+    base.position.y = 0.015;
+    grp.add(base);
+
+    var head = new THREE.Group();
+    head.position.set(0, 0.25, 0);
+    head.rotation.x = -0.1;
+    var board = new THREE.Mesh(prodBoardGeo, prodBoardMat);
+    head.add(board);
+
+    var c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    var ctx = c.getContext('2d');
+    var tex = new THREE.CanvasTexture(c);
+    var face = new THREE.Mesh(prodFaceGeo, new THREE.MeshBasicMaterial({ map: tex }));
+    face.position.z = 0.015;
+    head.add(face);
+    grp.add(head);
+
+    return { group: grp, canvas: c, ctx: ctx, tex: tex };
+  }
+
+  function drawProductCard(slot, emoji, title, badgeText) {
+    var ctx = slot.ctx;
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.fillStyle = '#fffdf8';
+    drawRoundRect(ctx, 6, 6, 244, 244, 30);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd17a';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '118px sans-serif';
+    ctx.fillText(emoji, 128, 114);
+
+    if (title) {
+      ctx.fillStyle = '#5a4370';
+      var tFont = 30;
+      ctx.font = '700 ' + tFont + 'px ' + FONT;
+      while (ctx.measureText(title).width > 218 && tFont > 18) {
+        tFont -= 2;
+        ctx.font = '700 ' + tFont + 'px ' + FONT;
+      }
+      ctx.fillText(title, 128, 212);
+    }
+
+    if (badgeText) {
+      ctx.fillStyle = '#ff6b9d';
+      drawRoundRect(ctx, 162, 16, 78, 46, 20);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 28px ' + FONT;
+      ctx.fillText(badgeText, 201, 41);
+    }
+    slot.tex.needsUpdate = true;
+  }
+
+  // สร้างป้ายราคา 3 อัน และการ์ดสินค้า 3 อันไว้ใช้ซ้ำทุกด่าน
+  var priceTagSlots = [];
+  var productCardSlots = [];
+  for (var psIdx = 0; psIdx < 3; psIdx++) {
+    var ptSlot = createPriceTagSlot();
+    ptSlot.group.visible = false;
+    productShowcaseGroup.add(ptSlot.group);
+    priceTagSlots.push(ptSlot);
+
+    var pcSlot = createProductCardSlot();
+    pcSlot.group.visible = false;
+    productShowcaseGroup.add(pcSlot.group);
+    productCardSlots.push(pcSlot);
+  }
+
+  function getItemVisualSpec(rec) {
+    if (rec && rec.visualSpec) return rec.visualSpec;
+    return {
+      mode: 'single',
+      emoji: rec ? rec.emoji : '🛍️',
+      name: rec ? rec.name : '',
+      priceLabel: rec ? (fmt(rec.priceSt) + ' ฿') : '',
+      speech: rec ? rec.emoji : '🛍️'
+    };
+  }
+
+  function updateProductShowcase(rec) {
+    for (var i = 0; i < 3; i++) {
+      priceTagSlots[i].group.visible = false;
+      productCardSlots[i].group.visible = false;
+    }
+
+    var spec = getItemVisualSpec(rec);
+    if (spec.mode === 'single') {
+      // ป้ายราคาอยู่ทางด้านซ้ายของตัวสินค้า
+      priceTagSlots[0].group.visible = true;
+      priceTagSlots[0].group.position.set(-0.34, 0, 0.04);
+      priceTagSlots[0].group.scale.setScalar(1.05);
+      drawPriceTag(priceTagSlots[0], 'ราคา', spec.priceLabel, '');
+
+      productCardSlots[0].group.visible = true;
+      productCardSlots[0].group.position.set(0.20, 0, 0);
+      productCardSlots[0].group.scale.setScalar(1.08);
+      drawProductCard(productCardSlots[0], spec.emoji, spec.name, '');
+    } else if (spec.mode === 'multi') {
+      // สินค้าเหมือนกัน 2 หรือ 3 ชิ้น: ป้ายราคาต่อชิ้นด้านซ้าย + การ์ดสินค้าเรียงครบตามจำนวน
+      priceTagSlots[0].group.visible = true;
+      priceTagSlots[0].group.position.set(-0.40, 0, 0.05);
+      priceTagSlots[0].group.scale.setScalar(1.02);
+      drawPriceTag(priceTagSlots[0], spec.header || 'ชิ้นละ', spec.unitPriceLabel, spec.countSub || ('×' + spec.count));
+
+      var cnt = Math.min(3, Math.max(2, spec.count || 2));
+      for (var m = 0; m < cnt; m++) {
+        var card = productCardSlots[m];
+        card.group.visible = true;
+        card.group.scale.setScalar(cnt === 3 ? 0.84 : 0.92);
+        var ox = 0.08 + m * (cnt === 3 ? 0.14 : 0.18);
+        var oy = m * 0.14;
+        var oz = -m * 0.06;
+        card.group.position.set(ox, oy, oz);
+        drawProductCard(card, spec.emoji, m === 0 ? spec.shortName : '', m === cnt - 1 ? ('×' + spec.count) : '');
+      }
+    } else if (spec.mode === 'pair' && spec.items && spec.items.length >= 2) {
+      // สินค้า 2 อย่างต่างกัน: วางซ้อน 2 ชั้นพร้อมป้ายราคาแยกทางซ้ายของแต่ละอย่าง
+      for (var p = 0; p < 2; p++) {
+        var itP = spec.items[p];
+        var yOffP = p === 0 ? 0 : 0.44;
+        priceTagSlots[p].group.visible = true;
+        priceTagSlots[p].group.position.set(-0.34, yOffP, 0.04);
+        priceTagSlots[p].group.scale.setScalar(0.84);
+        drawPriceTag(priceTagSlots[p], 'ราคา', itP.priceLabel, '');
+
+        productCardSlots[p].group.visible = true;
+        productCardSlots[p].group.position.set(0.16, yOffP, 0);
+        productCardSlots[p].group.scale.setScalar(0.86);
+        drawProductCard(productCardSlots[p], itP.emoji, itP.name, p === 1 ? '+' : '');
+      }
+    } else if (spec.mode === 'trio' && spec.items && spec.items.length >= 3) {
+      // สินค้า 3 อย่างต่างกัน: วาง 3 ระดับพร้อมป้ายราคาแยกทางซ้ายครบทั้ง 3 ชิ้น
+      for (var t = 0; t < 3; t++) {
+        var itT = spec.items[t];
+        var yOffT = t * 0.34;
+        priceTagSlots[t].group.visible = true;
+        priceTagSlots[t].group.position.set(-0.34, yOffT, 0.04);
+        priceTagSlots[t].group.scale.setScalar(0.72);
+        drawPriceTag(priceTagSlots[t], 'ชิ้นที่ ' + (t + 1), itT.priceLabel, '');
+
+        productCardSlots[t].group.visible = true;
+        productCardSlots[t].group.position.set(0.14, yOffT, 0);
+        productCardSlots[t].group.scale.setScalar(0.72);
+        drawProductCard(productCardSlots[t], itT.emoji, itT.name, t > 0 ? '+' : '');
+      }
+    }
+    productShowcaseGroup.visible = true;
+  }
+
+  // =========================================================================
+  // 8C. ชั้นวาง 3 มิติสำหรับเลเวล 2 (ซื้อของเข้าร้าน สูงสุด 4 ช่องว่าง)
+  // =========================================================================
+  var l2ShelfGroup = new THREE.Group();
+  l2ShelfGroup.position.set(-0.35, 1.08, 1.0);
+  l2ShelfGroup.visible = false;
+  scene.add(l2ShelfGroup);
+
+  var l2ShelfBaseMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1.92, 0.06, 0.42),
+    new THREE.MeshBasicMaterial({ color: 0xffe4c4 })
+  );
+  l2ShelfBaseMesh.position.set(0, 0.03, 0);
+  l2ShelfGroup.add(l2ShelfBaseMesh);
+
+  var l2Slots3D = [];
+  var l2SlotCardGeo = new THREE.BoxGeometry(0.40, 0.46, 0.025);
+  var l2SlotFaceGeo = new THREE.PlaneGeometry(0.37, 0.43);
+
+  for (var s3 = 0; s3 < 4; s3++) {
+    var sg = new THREE.Group();
+    var sBoard = new THREE.Mesh(l2SlotCardGeo, new THREE.MeshBasicMaterial({ color: 0xffc6d9 }));
+    sBoard.position.y = 0.27;
+    sg.add(sBoard);
+
+    var scv = document.createElement('canvas');
+    scv.width = 220;
+    scv.height = 256;
+    var sctx = scv.getContext('2d');
+    var stex = new THREE.CanvasTexture(scv);
+    var sFace = new THREE.Mesh(l2SlotFaceGeo, new THREE.MeshBasicMaterial({ map: stex }));
+    sFace.position.set(0, 0.27, 0.015);
+    sg.add(sFace);
+
+    sg.rotation.x = -0.1;
+    l2ShelfGroup.add(sg);
+    l2Slots3D.push({ group: sg, canvas: scv, ctx: sctx, tex: stex, popT: 0 });
+  }
+
+  function updateL2Shelf3D(highlightIdx) {
+    var rec = l2Session[l2RoundIndex];
+    if (!rec) return;
+    var maxSlots = rec.maxSlots || 4;
+    var spacing = maxSlots === 3 ? 0.50 : 0.44;
+    var startX = -((maxSlots - 1) * spacing) / 2;
+
+    for (var i = 0; i < l2Slots3D.length; i++) {
+      var slotObj = l2Slots3D[i];
+      if (i >= maxSlots) {
+        slotObj.group.visible = false;
+        continue;
+      }
+      slotObj.group.visible = true;
+      slotObj.group.position.set(startX + i * spacing, 0.05, 0);
+
+      var item = l2Selected[i] || null;
+      var ctx = slotObj.ctx;
+      ctx.clearRect(0, 0, 220, 256);
+
+      if (!item) {
+        ctx.fillStyle = '#fff9f0';
+        drawRoundRect(ctx, 6, 6, 208, 244, 24);
+        ctx.fill();
+        ctx.strokeStyle = '#d4c2e3';
+        ctx.lineWidth = 8;
+        ctx.setLineDash([12, 8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#a792bd';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 54px ' + FONT;
+        ctx.fillText('+', 110, 108);
+        ctx.font = '700 24px ' + FONT;
+        ctx.fillText('ช่องว่าง ' + (i + 1), 110, 178);
+      } else {
+        var isHi = (highlightIdx === i);
+        ctx.fillStyle = isHi ? '#e3fbf3' : '#fffdf8';
+        drawRoundRect(ctx, 6, 6, 208, 244, 24);
+        ctx.fill();
+        ctx.strokeStyle = isHi ? '#4fb79e' : '#ff9eb5';
+        ctx.lineWidth = isHi ? 12 : 9;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '96px sans-serif';
+        ctx.fillText(item.emoji, 110, 96);
+
+        ctx.fillStyle = '#5a4370';
+        var nmFont = 24;
+        ctx.font = '700 ' + nmFont + 'px ' + FONT;
+        while (ctx.measureText(item.name).width > 186 && nmFont > 15) {
+          nmFont -= 2;
+          ctx.font = '700 ' + nmFont + 'px ' + FONT;
+        }
+        ctx.fillText(item.name, 110, 174);
+
+        ctx.fillStyle = '#fff4d6';
+        drawRoundRect(ctx, 26, 198, 168, 40, 14);
+        ctx.fill();
+        ctx.fillStyle = '#dd7f00';
+        ctx.font = '700 26px ' + FONT;
+        ctx.fillText(fmt(item.priceSt) + ' ฿', 110, 219);
+      }
+      slotObj.tex.needsUpdate = true;
+    }
+    l2ShelfGroup.visible = true;
+  }
+
+  // =========================================================================
+  // 9. สร้าง Geometry / Material / CanvasTexture เงินบาทไทย 3 มิติครั้งเดียวตอนเริ่ม
+  // =========================================================================
+  var moneyAssets = {};
+  var maxAniso = renderer.capabilities && renderer.capabilities.getMaxAnisotropy
+    ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    : 1;
+
+  function makeThaiCoinTexture(st, colorHex) {
+    var c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    var ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+
+    var cx = 128, cy = 128;
+    if (st === 1000) {
+      // เหรียญ 10 บาทสองสี: วงนอกสีเงิน + แกนกลางสีทอง
+      ctx.beginPath();
+      ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+      ctx.fillStyle = '#d9dee6';
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#9aa3b2';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, 82, 0, Math.PI * 2);
+      ctx.fillStyle = '#f2c94c';
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#c49825';
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+      ctx.fillStyle = colorHex;
+      ctx.fill();
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = darkenHex(colorHex, 0.7);
+      ctx.stroke();
+
+      if (st === 500) {
+        // ขอบเก้าเหลี่ยมด้านในอันเป็นเอกลักษณ์ของเหรียญ 5 บาทไทย
+        ctx.beginPath();
+        for (var k = 0; k < 9; k++) {
+          var a = (k * Math.PI * 2) / 9 - Math.PI / 2;
+          var px = cx + Math.cos(a) * 98;
+          var py = cy + Math.sin(a) * 98;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 102, 0, Math.PI * 2);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.stroke();
+      }
+    }
+
+    // จุดไข่ปลารอบขอบเหรียญ
+    ctx.fillStyle = 'rgba(61, 42, 20, 0.25)';
+    for (var dot = 0; dot < 24; dot++) {
+      var da = (dot * Math.PI * 2) / 24;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(da) * 112, cy + Math.sin(da) * 112, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ข้อความ "ประเทศไทย" ด้านบน
+    ctx.fillStyle = '#3d2a14';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 22px ' + FONT;
+    ctx.fillText('ประเทศไทย', cx, 42);
+
+    // ตัวเลขขนาดใหญ่อ่านง่ายชัดเจน
+    if (st < 100) {
+      ctx.font = '700 84px ' + FONT;
+      ctx.fillText(String(st), cx, 126);
+      ctx.font = '700 32px ' + FONT;
+      ctx.fillText('สตางค์', cx, 188);
+    } else {
+      var bVal = st / 100;
+      ctx.font = '700 94px ' + FONT;
+      ctx.fillText(String(bVal), cx, 124);
+      ctx.font = '700 30px ' + FONT;
+      ctx.fillText(toThaiNum(bVal) + ' บาท', cx, 192);
+    }
+
+    var tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = maxAniso;
+    return tex;
+  }
+
+  function makeThaiNoteTexture(st, fallbackColor) {
+    var th = NOTE_THEMES[st] || {
+      main: fallbackColor, light: '#fff9eb', dark: darkenHex(fallbackColor, 0.65),
+      band: fallbackColor, polymer: false, winShape: 'stripe'
+    };
+    var bVal = st / 100;
+    var c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    var ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 512, 256);
+
+    // พื้นหลังธนบัตรขอบมน
+    drawRoundRect(ctx, 6, 6, 500, 244, 22);
+    ctx.fillStyle = th.light;
+    ctx.fill();
+
+    ctx.save();
+    drawRoundRect(ctx, 6, 6, 500, 244, 22);
+    ctx.clip();
+
+    // แถบสีบนและล่าง 22%
+    var bandH = Math.round(256 * 0.22);
+    ctx.fillStyle = th.band;
+    ctx.fillRect(0, 0, 512, bandH);
+    ctx.fillRect(0, 256 - bandH, 512, bandH);
+
+    // ลวดลายคลื่นพาสเทลอ่อนตรงกลาง
+    ctx.strokeStyle = th.main;
+    ctx.globalAlpha = 0.22;
+    ctx.lineWidth = 6;
+    for (var w = 0; w < 3; w++) {
+      ctx.beginPath();
+      ctx.moveTo(0, 95 + w * 32);
+      ctx.bezierCurveTo(160, 65 + w * 32, 340, 125 + w * 32, 512, 95 + w * 32);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1.0;
+
+    // ช่องใสพอลิเมอร์ (20/50/100) หรือแถบโลหะ 3 มิติ (500)
+    if (th.polymer) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.strokeStyle = th.main;
+      ctx.lineWidth = 4;
+      drawRoundRect(ctx, 26, 76, 64, 102, 18);
+      ctx.fill();
+      ctx.stroke();
+      // สัญลักษณ์เล็กในช่องใส
+      ctx.fillStyle = th.main;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.arc(58, 127, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1.0;
+    } else {
+      var grad = ctx.createLinearGradient(0, 56, 0, 200);
+      grad.addColorStop(0, '#e5d4ff');
+      grad.addColorStop(0.5, '#ffe082');
+      grad.addColorStop(1, '#c8b6ff');
+      ctx.fillStyle = grad;
+      ctx.fillRect(408, 56, 22, 144);
+    }
+
+    // กรอบวงรีลายดอกบัวด้านขวา
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.strokeStyle = th.main;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(444, 128, 36, 48, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = th.dark;
+    ctx.font = '700 32px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(toThaiNum(bVal), 444, 130);
+
+    // ข้อความ "รัฐบาลไทย" และเลขไทยบนแถบสีด้านบน
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 26px ' + FONT;
+    ctx.textAlign = 'left';
+    ctx.fillText('รัฐบาลไทย', 26, 31);
+    ctx.textAlign = 'right';
+    ctx.fillText(toThaiNum(bVal) + ' บาท', 486, 31);
+
+    // แถบด้านล่าง
+    ctx.font = '700 22px ' + FONT;
+    ctx.textAlign = 'left';
+    ctx.fillText(String(bVal) + ' BAHT', 26, 226);
+    ctx.textAlign = 'right';
+    ctx.fillText('ธนบัตรไทย', 486, 226);
+
+    // กรอบตัวเลขราคาขนาดใหญ่ตรงกลางให้เด็กเห็นทันที
+    ctx.fillStyle = 'rgba(255, 253, 248, 0.94)';
+    drawRoundRect(ctx, 132, 74, 242, 108, 22);
+    ctx.fill();
+    ctx.strokeStyle = th.dark;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.fillStyle = th.dark;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 72px ' + FONT;
+    ctx.fillText(String(bVal), 220, 130);
+    ctx.font = '700 30px ' + FONT;
+    ctx.fillText('บาท', 324, 140);
+
+    ctx.restore();
+
+    // ขอบนอกธนบัตร
+    drawRoundRect(ctx, 6, 6, 500, 244, 22);
+    ctx.strokeStyle = th.dark;
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    var tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = maxAniso;
+    return tex;
+  }
+
+  for (var ai = 0; ai < ALL_DENOMS.length; ai++) {
+    var d = ALL_DENOMS[ai];
+    var stKey = d[0];
+    if (d[1] === 'coin') {
+      var r = d[3];
+      var cGeo = new THREE.CylinderGeometry(r, r, 0.04, 28);
+      var fGeo = new THREE.CircleGeometry(r * 0.96, 28);
+      var edgeCol = (stKey === 500) ? '#c97b4b' : ((stKey === 1000) ? '#b8c0cc' : darkenHex(d[2], 0.78));
+      var edgeMat = new THREE.MeshLambertMaterial({ color: edgeCol });
+      var fTex = makeThaiCoinTexture(stKey, d[2]);
+      var fMat = new THREE.MeshBasicMaterial({ map: fTex, transparent: true, alphaTest: 0.2 });
+      moneyAssets[stKey] = {
+        type: 'coin',
+        cylGeo: cGeo,
+        faceGeo: fGeo,
+        edgeMat: edgeMat,
+        faceMat: fMat
+      };
+    } else {
+      var nTheme = NOTE_THEMES[stKey];
+      var nW = nTheme ? nTheme.width : 0.62;
+      var nGeo = new THREE.PlaneGeometry(nW, 0.31);
+      var nTex = makeThaiNoteTexture(stKey, d[2]);
+      var nMat = new THREE.MeshBasicMaterial({
+        map: nTex,
+        side: THREE.DoubleSide,
+        transparent: true,
+        alphaTest: 0.15
+      });
+      moneyAssets[stKey] = {
+        type: 'note',
+        noteGeo: nGeo,
+        noteMat: nMat
+      };
+    }
+  }
+
+  function createMoneyMesh(st) {
+    var asset = moneyAssets[st];
+    if (!asset) return null;
+    if (asset.type === 'coin') {
+      var grp = new THREE.Group();
+      var cyl = new THREE.Mesh(asset.cylGeo, asset.edgeMat);
+      grp.add(cyl);
+      var topFace = new THREE.Mesh(asset.faceGeo, asset.faceMat);
+      topFace.rotation.x = -Math.PI / 2;
+      topFace.position.y = 0.021;
+      grp.add(topFace);
+      var botFace = new THREE.Mesh(asset.faceGeo, asset.faceMat);
+      botFace.rotation.x = Math.PI / 2;
+      botFace.position.y = -0.021;
+      grp.add(botFace);
+      grp.userData.st = st;
+      grp.userData.moneyType = 'coin';
+      return grp;
+    } else {
+      var mesh = new THREE.Mesh(asset.noteGeo, asset.noteMat);
+      mesh.userData.st = st;
+      mesh.userData.moneyType = 'note';
+      return mesh;
+    }
+  }
+
+  // ดาว 3 มิติสำหรับฉลอง (28 ชิ้น)
+  var starGeo = new THREE.OctahedronGeometry(0.08, 0);
+  var starMats = [
+    new THREE.MeshBasicMaterial({ color: 0xffd166 }),
+    new THREE.MeshBasicMaterial({ color: 0xff8fb0 }),
+    new THREE.MeshBasicMaterial({ color: 0x7fe0c9 }),
+    new THREE.MeshBasicMaterial({ color: 0x9fd3ff })
+  ];
+
+  // =========================================================================
+  // 10. โมเดลลูกค้าสัตว์สไตล์จิบิสุดน่ารัก (กระต่าย / แมว / หมี / ลูกเจี๊ยบ / ช้าง)
+  // =========================================================================
+  var custBodyGeo = new THREE.SphereGeometry(0.5, 22, 16);
+  var custHeadGeo = new THREE.SphereGeometry(0.4, 22, 16);
+  var custEyeGeo = new THREE.SphereGeometry(0.062, 14, 12);
+  var custShineBigGeo = new THREE.SphereGeometry(0.024, 8, 8);
+  var custShineSmallGeo = new THREE.SphereGeometry(0.012, 8, 8);
+  var custCheekGeo = new THREE.SphereGeometry(0.075, 12, 10);
+  var custHandGeo = new THREE.SphereGeometry(0.11, 14, 12);
+  var eyeMat = new THREE.MeshBasicMaterial({ color: 0x3a2a42 });
+  var shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  var cheekMat = new THREE.MeshBasicMaterial({ color: 0xff8fb0 });
+  var bellyMat = new THREE.MeshLambertMaterial({ color: 0xfffaf2 });
+
+  function createCustomerMesh(speciesIdx) {
+    var root = new THREE.Group();
+    var bodyColors = [0xfff6f0, 0xffcaa6, 0xd4a373, 0xffe88a, 0xb8c8df];
+    var earInnerColors = [0xffb4c8, 0xff9eb5, 0xf2d0b6, 0xffb347, 0xf5b8c8];
+    var collarColors = [0xff8fab, 0x7fe0c9, 0x9fd3ff, 0xffb4c8, 0xffd166];
+    var col = bodyColors[speciesIdx] || 0xfff6f0;
+    var earCol = earInnerColors[speciesIdx] || 0xffb4c8;
+    var collarCol = collarColors[speciesIdx] || 0xff8fab;
+
+    var bodyMat = new THREE.MeshLambertMaterial({ color: col });
+    var accentMat = new THREE.MeshLambertMaterial({ color: earCol });
+    var collarMat = new THREE.MeshLambertMaterial({ color: collarCol });
+
+    // ตัว + พุงสีครีม + ปลอกคอพาสเทล
+    var body = new THREE.Mesh(custBodyGeo, bodyMat);
+    body.position.set(0, 0.62, 0);
+    root.add(body);
+
+    var belly = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), bellyMat);
+    belly.scale.set(0.95, 0.9, 0.5);
+    belly.position.set(0, 0.62, 0.34);
+    root.add(belly);
+
+    var collar = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 10, 22), collarMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(0, 1.03, 0.02);
+    root.add(collar);
+
+    // โบว์เล็กหรือกระดิ่งที่คอ
+    var bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+    bowCenter.position.set(0, 1.01, 0.36);
+    root.add(bowCenter);
+
+    var headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.38, 0);
+    root.add(headGroup);
+
+    var head = new THREE.Mesh(custHeadGeo, bodyMat);
+    headGroup.add(head);
+
+    // ตากลมโตมีประกาย 2 จุด (พร้อมกลุ่มสำหรับกะพริบตา)
+    function makeCuteEye(xSign) {
+      var eg = new THREE.Group();
+      eg.position.set(xSign * 0.145, 0.04, 0.35);
+      var eb = new THREE.Mesh(custEyeGeo, eyeMat);
+      eg.add(eb);
+      var sh1 = new THREE.Mesh(custShineBigGeo, shineMat);
+      sh1.position.set(0.018, 0.022, 0.052);
+      eg.add(sh1);
+      var sh2 = new THREE.Mesh(custShineSmallGeo, shineMat);
+      sh2.position.set(-0.02, -0.016, 0.055);
+      eg.add(sh2);
+      return eg;
+    }
+    var eyeLGroup = makeCuteEye(-1);
+    var eyeRGroup = makeCuteEye(1);
+    headGroup.add(eyeLGroup, eyeRGroup);
+
+    // แก้มชมพู 0xff8fb0
+    var cheekL = new THREE.Mesh(custCheekGeo, cheekMat);
+    cheekL.scale.set(1.25, 0.72, 0.45);
+    cheekL.position.set(-0.245, -0.055, 0.32);
+    headGroup.add(cheekL);
+    var cheekR = new THREE.Mesh(custCheekGeo, cheekMat);
+    cheekR.scale.set(1.25, 0.72, 0.45);
+    cheekR.position.set(0.245, -0.055, 0.32);
+    headGroup.add(cheekR);
+
+    // รอยยิ้มจิ๋ว
+    var smile = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 8, 14, Math.PI), eyeMat);
+    smile.rotation.z = Math.PI;
+    smile.position.set(0, -0.085, 0.385);
+    headGroup.add(smile);
+
+    var earAnimGroup = new THREE.Group();
+    headGroup.add(earAnimGroup);
+
+    if (speciesIdx === 0) {
+      // กระต่าย: หูยาวมีด้านในสีชมพู + โบว์
+      var rEarGeo = new THREE.CylinderGeometry(0.075, 0.095, 0.48, 14);
+      var rInnerGeo = new THREE.CylinderGeometry(0.042, 0.055, 0.36, 12);
+      var rEarL = new THREE.Mesh(rEarGeo, bodyMat);
+      rEarL.position.set(-0.16, 0.48, 0);
+      rEarL.rotation.z = 0.16;
+      earAnimGroup.add(rEarL);
+      var rInL = new THREE.Mesh(rInnerGeo, accentMat);
+      rInL.position.set(-0.16, 0.47, 0.05);
+      rInL.rotation.z = 0.16;
+      earAnimGroup.add(rInL);
+
+      var rEarR = new THREE.Mesh(rEarGeo, bodyMat);
+      rEarR.position.set(0.16, 0.48, 0);
+      rEarR.rotation.z = -0.16;
+      earAnimGroup.add(rEarR);
+      var rInR = new THREE.Mesh(rInnerGeo, accentMat);
+      rInR.position.set(0.16, 0.47, 0.05);
+      rInR.rotation.z = -0.16;
+      earAnimGroup.add(rInR);
+
+      var nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), cheekMat);
+      nose.position.set(0, -0.035, 0.39);
+      headGroup.add(nose);
+    } else if (speciesIdx === 1) {
+      // แมว: หูสามเหลี่ยมมีด้านในชมพู + หนวดจิ๋ว
+      var cEarGeo = new THREE.ConeGeometry(0.14, 0.28, 12);
+      var cEarL = new THREE.Mesh(cEarGeo, bodyMat);
+      cEarL.position.set(-0.24, 0.36, 0.02);
+      cEarL.rotation.z = 0.32;
+      earAnimGroup.add(cEarL);
+      var cEarR = new THREE.Mesh(cEarGeo, bodyMat);
+      cEarR.position.set(0.24, 0.36, 0.02);
+      cEarR.rotation.z = -0.32;
+      earAnimGroup.add(cEarR);
+
+      var cInGeo = new THREE.ConeGeometry(0.075, 0.17, 10);
+      var cInL = new THREE.Mesh(cInGeo, accentMat);
+      cInL.position.set(-0.23, 0.34, 0.08);
+      cInL.rotation.z = 0.32;
+      earAnimGroup.add(cInL);
+      var cInR = new THREE.Mesh(cInGeo, accentMat);
+      cInR.position.set(0.23, 0.34, 0.08);
+      cInR.rotation.z = -0.32;
+      earAnimGroup.add(cInR);
+
+      var cNose = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), cheekMat);
+      cNose.position.set(0, -0.035, 0.39);
+      headGroup.add(cNose);
+    } else if (speciesIdx === 2) {
+      // หมี: หูกลมสองชั้น + ปากครีม
+      var bEarGeo = new THREE.SphereGeometry(0.145, 14, 12);
+      var bInGeo = new THREE.SphereGeometry(0.08, 12, 10);
+      var bEarL = new THREE.Mesh(bEarGeo, bodyMat);
+      bEarL.position.set(-0.29, 0.32, 0);
+      earAnimGroup.add(bEarL);
+      var bInL = new THREE.Mesh(bInGeo, accentMat);
+      bInL.position.set(-0.29, 0.32, 0.09);
+      earAnimGroup.add(bInL);
+
+      var bEarR = new THREE.Mesh(bEarGeo, bodyMat);
+      bEarR.position.set(0.29, 0.32, 0);
+      earAnimGroup.add(bEarR);
+      var bInR = new THREE.Mesh(bInGeo, accentMat);
+      bInR.position.set(0.29, 0.32, 0.09);
+      earAnimGroup.add(bInR);
+
+      var muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), accentMat);
+      muzzle.scale.set(1.15, 0.85, 0.8);
+      muzzle.position.set(0, -0.055, 0.35);
+      headGroup.add(muzzle);
+      var bNose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), eyeMat);
+      bNose.position.set(0, -0.02, 0.44);
+      headGroup.add(bNose);
+    } else if (speciesIdx === 3) {
+      // ลูกเจี๊ยบเหลือง 0xffe88a + หงอน + จะงอยปาก
+      var crestGeo = new THREE.SphereGeometry(0.08, 12, 10);
+      var crest1 = new THREE.Mesh(crestGeo, bodyMat);
+      crest1.position.set(0, 0.42, 0.04);
+      earAnimGroup.add(crest1);
+      var crest2 = new THREE.Mesh(crestGeo, bodyMat);
+      crest2.scale.setScalar(0.8);
+      crest2.position.set(-0.08, 0.39, 0);
+      earAnimGroup.add(crest2);
+      var beak = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.18, 12), accentMat);
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, -0.045, 0.44);
+      headGroup.add(beak);
+      smile.visible = false;
+    } else {
+      // ช้างตัวสุดท้าย scale 1.25: หูใหญ่ + งวง + หมวกปอมปอม
+      var eEarGeo = new THREE.SphereGeometry(0.32, 16, 14);
+      var eEarL = new THREE.Mesh(eEarGeo, bodyMat);
+      eEarL.scale.set(0.9, 1.15, 0.25);
+      eEarL.position.set(-0.46, 0.05, -0.05);
+      eEarL.rotation.y = 0.25;
+      earAnimGroup.add(eEarL);
+      var eEarR = new THREE.Mesh(eEarGeo, bodyMat);
+      eEarR.scale.set(0.9, 1.15, 0.25);
+      eEarR.position.set(0.46, 0.05, -0.05);
+      eEarR.rotation.y = -0.25;
+      earAnimGroup.add(eEarR);
+
+      var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.42, 14), bodyMat);
+      trunk.position.set(0, -0.14, 0.46);
+      trunk.rotation.x = 0.65;
+      headGroup.add(trunk);
+
+      var hat = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.26, 14), new THREE.MeshBasicMaterial({ color: 0xffb4c8 }));
+      hat.position.set(0, 0.48, 0);
+      headGroup.add(hat);
+      var pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+      pom.position.set(0, 0.62, 0);
+      headGroup.add(pom);
+    }
+
+    // มือวางบนเคาน์เตอร์
+    var handL = new THREE.Mesh(custHandGeo, bodyMat);
+    handL.position.set(-0.42, 1.09, 0.62);
+    root.add(handL);
+
+    var handR = new THREE.Mesh(custHandGeo, bodyMat);
+    handR.position.set(0.42, 1.09, 0.62);
+    root.add(handR);
+
+    root.userData.headGroup = headGroup;
+    root.userData.handR = handR;
+    root.userData.speciesIdx = speciesIdx;
+    root.userData.eyeLGroup = eyeLGroup;
+    root.userData.eyeRGroup = eyeRGroup;
+    root.userData.earAnimGroup = earAnimGroup;
+    root.userData.blinkTimer = 1.6 + Math.random() * 2.0;
+    root.userData.blinkDur = 0;
+
+    if (speciesIdx === 4) {
+      root.scale.setScalar(1.25);
+    }
+    return root;
+  }
+
+  // =========================================================================
+  // 11. กล้องและการปรับขนาดหน้าจอ (รองรับมือถือแนวตั้ง แนวนอน จอเตี้ย และคอมฯ)
+  // =========================================================================
+  function updateCameraAndLayout() {
+    var w = window.innerWidth;
+    var h = Math.max(1, window.innerHeight);
+    var isPortrait = h > w;
+    var isShort = h <= 500;
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    canvasEl.style.width = w + 'px';
+    canvasEl.style.height = h + 'px';
+
+    camera.aspect = w / h;
+    if (isPortrait) {
+      camera.fov = 68;
+      camera.position.set(0, 1.9, 4.6);
+      camera.lookAt(0, isShort ? 1.02 : 1.25, -1.5);
+      speechMesh.position.set(0, 2.65, -0.1);
+      showcaseBaseScale = 0.86;
+      productShowcaseGroup.position.set(-0.88, 1.08, 1.02);
+      l2ShelfBaseScale = 0.80;
+      l2ShelfGroup.position.set(-0.28, 1.08, 1.02);
+    } else {
+      camera.fov = 50;
+      camera.position.set(0, 1.75, 3.6);
+      camera.lookAt(0, isShort ? 1.02 : 1.15, -1.5);
+      speechMesh.position.set(1.15, 1.85, -0.1);
+      showcaseBaseScale = isShort ? 0.86 : 0.98;
+      productShowcaseGroup.position.set(-1.12, 1.08, 1.0);
+      l2ShelfBaseScale = isShort ? 0.84 : 0.96;
+      l2ShelfGroup.position.set(-0.34, 1.08, 1.0);
+    }
+
+    if (productShowcaseGroup.visible && gameState !== 'ARRIVE') {
+      productShowcaseGroup.scale.setScalar(showcaseBaseScale);
+    }
+    if (l2ShelfGroup.visible && gameState !== 'L2_ARRIVE') {
+      l2ShelfGroup.scale.setScalar(l2ShelfBaseScale);
+    }
+
+    camera.updateProjectionMatrix();
+    fitAllHudValues();
+  }
+
+  window.addEventListener('resize', updateCameraAndLayout);
+
+  // =========================================================================
+  // 12. ปุ่มลิ้นชักเงินบาทไทย (สร้างครั้งเดียวตอนเริ่ม)
+  // =========================================================================
+  var satangCoinButtons = [];
+
+  function buildDrawerUI() {
+    drawerNotesEl.innerHTML = '';
+    drawerCoinsEl.innerHTML = '';
+    satangCoinButtons = [];
+
+    for (var i = 0; i < DENOMS.length; i++) {
+      (function (d) {
+        var st = d[0];
+        var type = d[1];
+        var col = d[2];
+        var borderCol = darkenHex(col, 0.72);
+
+        if (type === 'note') {
+          var th = NOTE_THEMES[st];
+          var bVal = st / 100;
+          var btnN = document.createElement('button');
+          btnN.type = 'button';
+          btnN.className = 'btn-note';
+          btnN.style.border = '2px solid ' + (th ? th.dark : borderCol);
+          btnN.style.background = th ? th.light : '#fff9eb';
+          btnN.innerHTML =
+            '<div class="btn-note-band" style="background:' + (th ? th.band : col) + '">' +
+              '<span>รัฐบาลไทย</span><span>' + toThaiNum(bVal) + '</span>' +
+            '</div>' +
+            '<div class="btn-note-body">' +
+              '<span class="btn-note-window"></span>' +
+              '<span class="btn-note-foil"></span>' +
+              '<span class="btn-note-pill"><span class="btn-note-num">' + bVal + '</span><span class="btn-note-unit">บาท</span></span>' +
+            '</div>' +
+            '<div class="btn-note-band" style="background:' + (th ? th.band : col) + '"></div>';
+          btnN.addEventListener('pointerdown', function (e) {
+            e.preventDefault();
+            btnN.blur();
+            onTapDrawerMoney(st, btnN);
+          });
+          drawerNotesEl.appendChild(btnN);
+        } else {
+          var btnC = document.createElement('button');
+          btnC.type = 'button';
+          btnC.className = 'btn-coin' + (st === 1000 ? ' coin-10' : (st === 500 ? ' coin-5' : ''));
+          btnC.style.background = col;
+          btnC.style.borderColor = borderCol;
+          var numText = st < 100 ? String(st) : String(st / 100);
+          var unitText = st < 100 ? 'สต.' : 'บาท';
+          btnC.innerHTML =
+            '<span class="btn-coin-num">' + numText + '</span>' +
+            '<span class="btn-coin-unit">' + unitText + '</span>';
+          if (st < 100) {
+            btnC.style.display = 'none';
+            satangCoinButtons.push(btnC);
+          }
+          btnC.addEventListener('pointerdown', function (e) {
+            e.preventDefault();
+            btnC.blur();
+            onTapDrawerMoney(st, btnC);
+          });
+          drawerCoinsEl.appendChild(btnC);
+        }
+      })(DENOMS[i]);
+    }
+  }
+
+  function setSatangDrawerVisible(show) {
+    for (var i = 0; i < satangCoinButtons.length; i++) {
+      satangCoinButtons[i].style.display = show ? 'flex' : 'none';
+    }
+  }
+
+  // =========================================================================
+  // 13. จัดการจานวางเงิน, แถบชิป, HUD และการสลับโหมดเลเวล 1 / เลเวล 2
+  // =========================================================================
+  function getPlateSlotTransform(k, moneyType) {
+    if (moneyType === 'note') {
+      return {
+        x: 0,
+        y: 1.15 + 0.035 * k,
+        z: 1.0,
+        rx: -Math.PI / 2,
+        ry: 0,
+        rz: ((k % 3) - 1) * 0.25
+      };
+    } else {
+      var angle = k * 2.2;
+      var rad = k === 0 ? 0 : 0.05;
+      return {
+        x: Math.cos(angle) * rad,
+        y: 1.17 + 0.035 * k,
+        z: 1.0 + Math.sin(angle) * rad,
+        rx: 0,
+        ry: 0,
+        rz: 0
+      };
+    }
+  }
+
+  function clearPlateMeshes() {
+    for (var i = 0; i < plateMeshes.length; i++) {
+      scene.remove(plateMeshes[i]);
+    }
+    plateMeshes = [];
+  }
+
+  function clearFlights() {
+    for (var i = 0; i < flights.length; i++) {
+      scene.remove(flights[i].mesh);
+    }
+    flights = [];
+  }
+
+  function clearCountAnimPieces() {
+    for (var i = 0; i < countAnimPieces.length; i++) {
+      scene.remove(countAnimPieces[i].mesh);
+    }
+    countAnimPieces = [];
+  }
+
+  function clearCelebrateStars() {
+    for (var i = 0; i < celebrateStars.length; i++) {
+      scene.remove(celebrateStars[i].mesh);
+    }
+    celebrateStars = [];
+  }
+
+  function rebuildPlateMeshes() {
+    clearPlateMeshes();
+    for (var k = 0; k < given.length; k++) {
+      var st = given[k];
+      var m = createMoneyMesh(st);
+      if (!m) continue;
+      var tr = getPlateSlotTransform(k, m.userData.moneyType);
+      m.position.set(tr.x, tr.y, tr.z);
+      m.rotation.set(tr.rx, tr.ry, tr.rz);
+      m.userData.consumed = false;
+      scene.add(m);
+      plateMeshes.push(m);
+    }
+  }
+
+  function updateChipsUI() {
+    chipListEl.innerHTML = '';
+    var counts = {};
+    for (var i = 0; i < given.length; i++) {
+      var v = given[i];
+      counts[v] = (counts[v] || 0) + 1;
+    }
+
+    for (var di = 0; di < DENOMS.length; di++) {
+      var d = DENOMS[di];
+      var st = d[0];
+      var cnt = counts[st] || 0;
+      if (cnt <= 0) continue;
+
+      (function (denom, count) {
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        var col = denom[2];
+        var borderCol = darkenHex(col, 0.72);
+        if (denom[1] === 'note') {
+          var th = NOTE_THEMES[denom[0]];
+          chip.className = 'plate-chip chip-note';
+          chip.style.borderColor = th ? th.dark : borderCol;
+          chip.innerHTML =
+            '<div class="chip-note-inner" style="background:' + (th ? th.light : '#fff9eb') + '">' +
+              '<div class="chip-note-band" style="background:' + (th ? th.band : col) + '"></div>' +
+              '<div class="chip-note-text">' + (denom[0] / 100) + '฿</div>' +
+              '<div class="chip-note-band" style="background:' + (th ? th.band : col) + '"></div>' +
+            '</div>' +
+            '<span class="chip-badge">×' + count + '</span>';
+        } else {
+          chip.className = 'plate-chip chip-coin' + (denom[0] === 1000 ? ' coin-10' : (denom[0] === 500 ? ' coin-5' : ''));
+          chip.style.background = col;
+          chip.style.borderColor = borderCol;
+          var labelStr = denom[0] < 100 ? (denom[0] + 'ส') : String(denom[0] / 100);
+          chip.innerHTML =
+            '<span>' + labelStr + '</span>' +
+            '<span class="chip-badge">×' + count + '</span>';
+        }
+
+        chip.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          chip.blur();
+          if (performance.now() < ignoreInputUntil) return;
+          if (gameState !== 'INPUT' || isProcessingAnswer) return;
+          for (var idx = given.length - 1; idx >= 0; idx--) {
+            if (given[idx] === denom[0]) {
+              given.splice(idx, 1);
+              break;
+            }
+          }
+          playTone('sine', 520, 380, 0.08, 0.1, 0);
+          rebuildPlateMeshes();
+          updateChipsUI();
+        });
+        chipListEl.appendChild(chip);
+      })(d, cnt);
+    }
+
+    if (given.length + flights.length === 0) {
+      btnTonEl.classList.add('empty');
+    } else {
+      btnTonEl.classList.remove('empty');
+    }
+  }
+
+  function setLevelModeUI(level) {
+    var isL2 = (level === 2);
+    chipsEl.style.display = isL2 ? 'none' : 'flex';
+    drawerSingleWrapEl.style.display = isL2 ? 'none' : '';
+    l2SlotsBarEl.style.display = isL2 ? 'flex' : 'none';
+    l2MarketEl.style.display = isL2 ? 'grid' : 'none';
+
+    plateMesh.visible = !isL2;
+    plateInnerMesh.visible = !isL2;
+    doilyMesh.visible = !isL2;
+    if (isL2) {
+      productShowcaseGroup.visible = false;
+    } else {
+      l2ShelfGroup.visible = false;
+    }
+  }
+
+  function clearRoundObjects() {
+    if (activeCustomer) {
+      scene.remove(activeCustomer);
+      activeCustomer = null;
+    }
+    if (paidMesh) {
+      scene.remove(paidMesh);
+      paidMesh = null;
+    }
+    for (var i = 0; i < l2BudgetMeshes.length; i++) {
+      scene.remove(l2BudgetMeshes[i]);
+    }
+    l2BudgetMeshes = [];
+    clearPlateMeshes();
+    clearFlights();
+    clearCountAnimPieces();
+    clearCelebrateStars();
+    productShowcaseGroup.visible = false;
+    l2ShelfGroup.visible = false;
+    speechMesh.visible = false;
+    questionMarkSprite.visible = false;
+  }
+
+  function updateHUD(revealChange) {
+    hudBonusScoreEl.textContent = '🏅 ' + bonusCount + ' ⭐ ' + score;
+
+    if (currentLevel === 2) {
+      var rec2 = l2Session[l2RoundIndex];
+      hudCustomerEl.textContent = '🛒 เลเวล 2 ด่าน ' + Math.min(l2RoundIndex + 1, L2_TOTAL_ROUNDS) + '/' + L2_TOTAL_ROUNDS;
+      if (rec2) {
+        hudItemLabelEl.textContent = '🛒 ช่องว่างในร้าน (ห้ามซ้ำ)';
+        hudPriceValEl.textContent = l2Selected.length + '/' + rec2.maxSlots + ' อย่าง';
+        hudPaidLabelEl.textContent = 'เงินที่มี';
+        hudPaidValEl.textContent = fmt(rec2.budgetSt) + ' ฿';
+        hudChangeLabelEl.textContent = 'รวมราคา';
+        if (revealChange) {
+          var sum2 = 0;
+          for (var s = 0; s < l2Selected.length; s++) sum2 += l2Selected[s].priceSt;
+          hudChangeValEl.textContent = fmt(sum2) + ' ฿';
+        } else {
+          hudChangeValEl.textContent = '? ฿';
+        }
+      }
+      fitAllHudValues();
+      return;
+    }
+
+    var rec = session[qIndex];
+    var countTag = rec ? (' (' + rec.itemCount + ' ชิ้น)') : '';
+    hudCustomerEl.textContent = '🎯 ด่าน ' + Math.min(qIndex + 1, TOTAL_LEVELS) + '/' + TOTAL_LEVELS + countTag;
+    hudPaidLabelEl.textContent = 'ลูกค้าจ่าย';
+    hudChangeLabelEl.textContent = 'ทอน';
+
+    if (rec) {
+      hudItemLabelEl.textContent = rec.emoji + ' ' + rec.name;
+      hudPriceValEl.textContent = rec.priceText === '?' ? 'รวม ? ฿' : (fmt(rec.priceSt) + ' ฿');
+      hudPaidValEl.textContent = fmt(rec.paidSt) + ' ฿';
+      hudChangeValEl.textContent = revealChange ? (fmt(rec.changeSt) + ' ฿') : '? ฿';
+    }
+    fitAllHudValues();
+  }
+
+  // =========================================================================
+  // 14A. ระบบสุ่มโจทย์เลเวล 1 ทั้งหมด 10 ด่าน (1 ชิ้น → 2 ชิ้น → 3 ชิ้น) ไม่ซ้ำกัน
+  // =========================================================================
+  function pickUniqueProducts(n, usedKeysInSession, filterFn) {
+    var pool = PRODUCT_CATALOG.filter(function (p) {
+      return !usedKeysInSession[p.key] && (!filterFn || filterFn(p));
+    });
+    var fresh = pool.filter(function (p) { return !recentProductKeys[p.key]; });
+    var chosenList = [];
+
+    for (var i = 0; i < n; i++) {
+      var src = fresh.length > 0 ? fresh : pool;
+      if (src.length === 0) {
+        src = PRODUCT_CATALOG.filter(function (p) { return !usedKeysInSession[p.key]; });
+      }
+      if (src.length === 0) {
+        src = PRODUCT_CATALOG.slice();
+      }
+      var idx = Math.floor(Math.random() * src.length);
+      var item = src[idx];
+      usedKeysInSession[item.key] = true;
+      recentProductKeys[item.key] = true;
+      chosenList.push(item);
+
+      fresh = fresh.filter(function (p) { return p.key !== item.key; });
+      pool = pool.filter(function (p) { return p.key !== item.key; });
+    }
+    return chosenList;
+  }
+
+  function generateSession() {
+    if (Object.keys(recentProductKeys).length > PRODUCT_CATALOG.length - 16) {
+      recentProductKeys = {};
+    }
+    var usedKeys = {};
+    var out = [];
+
+    for (var i = 0; i < SLOT_SEQUENCE.length; i++) {
+      var slot = SLOT_SEQUENCE[i];
+      var rec = null;
+
+      if (slot === 'S1A') {
+        // ด่าน 1 (1 ชิ้น, จ่าย 20 ฿)
+        var p1 = pickUniqueProducts(1, usedKeys, function (p) { return p.minB <= 17; })[0];
+        var pr1 = randInt(Math.max(6, p1.minB), Math.min(18, p1.maxB)) * 100;
+        var paid1 = 2000;
+        var ch1 = paid1 - pr1;
+        rec = {
+          slot: slot, itemCount: 1, emoji: p1.emoji, name: p1.name,
+          priceText: fmt(pr1), paidText: '20', changeText: fmt(ch1),
+          priceSt: pr1, paidSt: paid1, changeSt: ch1, minN: calcMinPieces(ch1),
+          sentence: '20 − ' + fmt(pr1) + ' = ' + fmt(ch1) + ' ทอน ' + fmtTh(ch1),
+          visualSpec: { mode: 'single', emoji: p1.emoji, name: p1.name, priceLabel: fmt(pr1) + ' ฿', speech: p1.emoji }
+        };
+      } else if (slot === 'S1B') {
+        // ด่าน 2 (1 ชิ้น, จ่าย 50 ฿)
+        var p2 = pickUniqueProducts(1, usedKeys, function (p) { return p.maxB >= 22; })[0];
+        var pr2 = randInt(Math.max(16, p2.minB), Math.min(44, p2.maxB)) * 100;
+        var paid2 = 5000;
+        var ch2 = paid2 - pr2;
+        rec = {
+          slot: slot, itemCount: 1, emoji: p2.emoji, name: p2.name,
+          priceText: fmt(pr2), paidText: '50', changeText: fmt(ch2),
+          priceSt: pr2, paidSt: paid2, changeSt: ch2, minN: calcMinPieces(ch2),
+          sentence: '50 − ' + fmt(pr2) + ' = ' + fmt(ch2) + ' ทอน ' + fmtTh(ch2),
+          visualSpec: { mode: 'single', emoji: p2.emoji, name: p2.name, priceLabel: fmt(pr2) + ' ฿', speech: p2.emoji }
+        };
+      } else if (slot === 'S1C') {
+        // ด่าน 3 (1 ชิ้น, จ่าย 100 ฿)
+        var p3 = pickUniqueProducts(1, usedKeys, function (p) { return p.maxB >= 30; })[0];
+        var pr3 = randInt(Math.max(26, p3.minB), Math.min(78, p3.maxB)) * 100;
+        var paid3 = 10000;
+        var ch3 = paid3 - pr3;
+        rec = {
+          slot: slot, itemCount: 1, emoji: p3.emoji, name: p3.name,
+          priceText: fmt(pr3), paidText: '100', changeText: fmt(ch3),
+          priceSt: pr3, paidSt: paid3, changeSt: ch3, minN: calcMinPieces(ch3),
+          sentence: '100 − ' + fmt(pr3) + ' = ' + fmt(ch3) + ' ทอน ' + fmtTh(ch3),
+          visualSpec: { mode: 'single', emoji: p3.emoji, name: p3.name, priceLabel: fmt(pr3) + ' ฿', speech: p3.emoji }
+        };
+      } else if (slot === 'S1E') {
+        // ด่าน 4 (1 ชิ้น มีสตางค์ .25 / .50 / .75, จ่าย 10 หรือ 20 ฿)
+        var p4 = pickUniqueProducts(1, usedKeys, function (p) { return p.minB <= 16; })[0];
+        var paid4 = Math.random() < 0.5 ? 1000 : 2000;
+        var satChoices = [25, 50, 75];
+        var sat4 = satChoices[randInt(0, satChoices.length - 1)];
+        var b4 = paid4 === 1000 ? randInt(5, 8) : randInt(11, 17);
+        var pr4 = b4 * 100 + sat4;
+        var ch4 = paid4 - pr4;
+        rec = {
+          slot: slot, itemCount: 1, emoji: p4.emoji, name: p4.name,
+          priceText: fmt(pr4), paidText: fmt(paid4), changeText: fmt(ch4),
+          priceSt: pr4, paidSt: paid4, changeSt: ch4, minN: calcMinPieces(ch4),
+          sentence: fmt(paid4) + ' − ' + fmt(pr4) + ' = ' + fmt(ch4) + ' ทอน ' + fmtTh(ch4),
+          visualSpec: { mode: 'single', emoji: p4.emoji, name: p4.name, priceLabel: fmt(pr4) + ' ฿', speech: p4.emoji }
+        };
+      } else if (slot === 'S2M') {
+        // ด่าน 5 (2 ชิ้นเหมือนกัน, จ่าย 50 ฿)
+        var p5 = pickUniqueProducts(1, usedKeys, function (p) { return p.minB <= 20; })[0];
+        var unit5 = randInt(Math.max(10, p5.minB), Math.min(22, p5.maxB)) * 100;
+        var pr5 = unit5 * 2;
+        var paid5 = 5000;
+        var ch5 = paid5 - pr5;
+        rec = {
+          slot: slot, itemCount: 2, emoji: p5.emoji,
+          name: p5.name + ' 2 ' + p5.unit + ' ' + p5.unit + 'ละ ' + fmt(unit5) + ' บาท',
+          priceText: '?', paidText: '50', changeText: fmt(ch5),
+          priceSt: pr5, paidSt: paid5, changeSt: ch5, minN: calcMinPieces(ch5),
+          sentence: '2 × ' + fmt(unit5) + ' = ' + fmt(pr5) + ' · 50 − ' + fmt(pr5) + ' = ' + fmt(ch5) + ' ทอน ' + fmtTh(ch5),
+          visualSpec: {
+            mode: 'multi', emoji: p5.emoji, shortName: p5.name, count: 2,
+            header: p5.unit + 'ละ', unitPriceLabel: fmt(unit5) + ' ฿', countSub: '2 ' + p5.unit,
+            speech: p5.emoji + ' × 2'
+          }
+        };
+      } else if (slot === 'S2P') {
+        // ด่าน 6 (2 ชิ้นต่างกัน, จ่าย 100 ฿)
+        var pair6 = pickUniqueProducts(2, usedKeys, function (p) { return p.minB <= 42; });
+        var pr6a = randInt(Math.max(15, pair6[0].minB), Math.min(44, pair6[0].maxB)) * 100;
+        var pr6b = randInt(Math.max(14, pair6[1].minB), Math.min(42, pair6[1].maxB)) * 100;
+        var pr6 = pr6a + pr6b;
+        var paid6 = 10000;
+        var ch6 = paid6 - pr6;
+        rec = {
+          slot: slot, itemCount: 2, emoji: pair6[0].emoji + pair6[1].emoji,
+          name: pair6[0].name + ' ' + fmt(pr6a) + ' ฿ + ' + pair6[1].name + ' ' + fmt(pr6b) + ' ฿',
+          priceText: '?', paidText: '100', changeText: fmt(ch6),
+          priceSt: pr6, paidSt: paid6, changeSt: ch6, minN: calcMinPieces(ch6),
+          sentence: fmt(pr6a) + ' + ' + fmt(pr6b) + ' = ' + fmt(pr6) + ' · 100 − ' + fmt(pr6) + ' = ' + fmt(ch6) + ' ทอน ' + fmtTh(ch6),
+          visualSpec: {
+            mode: 'pair',
+            items: [
+              { emoji: pair6[0].emoji, name: pair6[0].name, priceLabel: fmt(pr6a) + ' ฿' },
+              { emoji: pair6[1].emoji, name: pair6[1].name, priceLabel: fmt(pr6b) + ' ฿' }
+            ],
+            speech: pair6[0].emoji + ' + ' + pair6[1].emoji
+          }
+        };
+      } else if (slot === 'S2E') {
+        // ด่าน 7 (2 ชิ้นต่างกันมีสตางค์ .50/.25, จ่าย 50 ฿)
+        var pair7 = pickUniqueProducts(2, usedKeys, function (p) { return p.minB <= 22; });
+        var pr7a = randInt(10, 20) * 100 + 50;
+        var pr7b = randInt(10, 20) * 100 + (Math.random() < 0.5 ? 25 : 0);
+        var pr7 = pr7a + pr7b;
+        var paid7 = 5000;
+        var ch7 = paid7 - pr7;
+        rec = {
+          slot: slot, itemCount: 2, emoji: pair7[0].emoji + pair7[1].emoji,
+          name: pair7[0].name + ' ' + fmt(pr7a) + ' ฿ + ' + pair7[1].name + ' ' + fmt(pr7b) + ' ฿',
+          priceText: '?', paidText: '50', changeText: fmt(ch7),
+          priceSt: pr7, paidSt: paid7, changeSt: ch7, minN: calcMinPieces(ch7),
+          sentence: fmt(pr7a) + ' + ' + fmt(pr7b) + ' = ' + fmt(pr7) + ' · 50 − ' + fmt(pr7) + ' = ' + fmt(ch7) + ' ทอน ' + fmtTh(ch7),
+          visualSpec: {
+            mode: 'pair',
+            items: [
+              { emoji: pair7[0].emoji, name: pair7[0].name, priceLabel: fmt(pr7a) + ' ฿' },
+              { emoji: pair7[1].emoji, name: pair7[1].name, priceLabel: fmt(pr7b) + ' ฿' }
+            ],
+            speech: pair7[0].emoji + ' + ' + pair7[1].emoji
+          }
+        };
+      } else if (slot === 'S3M') {
+        // ด่าน 8 (3 ชิ้นเหมือนกัน, จ่าย 100 ฿)
+        var p8 = pickUniqueProducts(1, usedKeys, function (p) { return p.minB <= 26; })[0];
+        var unit8 = randInt(Math.max(12, p8.minB), Math.min(28, p8.maxB)) * 100;
+        var pr8 = unit8 * 3;
+        var paid8 = 10000;
+        var ch8 = paid8 - pr8;
+        rec = {
+          slot: slot, itemCount: 3, emoji: p8.emoji,
+          name: p8.name + ' 3 ' + p8.unit + ' ' + p8.unit + 'ละ ' + fmt(unit8) + ' บาท',
+          priceText: '?', paidText: '100', changeText: fmt(ch8),
+          priceSt: pr8, paidSt: paid8, changeSt: ch8, minN: calcMinPieces(ch8),
+          sentence: '3 × ' + fmt(unit8) + ' = ' + fmt(pr8) + ' · 100 − ' + fmt(pr8) + ' = ' + fmt(ch8) + ' ทอน ' + fmtTh(ch8),
+          visualSpec: {
+            mode: 'multi', emoji: p8.emoji, shortName: p8.name, count: 3,
+            header: p8.unit + 'ละ', unitPriceLabel: fmt(unit8) + ' ฿', countSub: '3 ' + p8.unit,
+            speech: p8.emoji + ' × 3'
+          }
+        };
+      } else if (slot === 'S3P') {
+        // ด่าน 9 (3 ชิ้นต่างกัน, จ่าย 100 ฿)
+        var trio9 = pickUniqueProducts(3, usedKeys, function (p) { return p.minB <= 30; });
+        var pr9a = randInt(12, 26) * 100;
+        var pr9b = randInt(14, 28) * 100;
+        var pr9c = randInt(12, 25) * 100;
+        var pr9 = pr9a + pr9b + pr9c;
+        var paid9 = 10000;
+        var ch9 = paid9 - pr9;
+        rec = {
+          slot: slot, itemCount: 3, emoji: trio9[0].emoji + trio9[1].emoji + trio9[2].emoji,
+          name: trio9[0].name + ' ' + fmt(pr9a) + ' + ' + trio9[1].name + ' ' + fmt(pr9b) + ' + ' + trio9[2].name + ' ' + fmt(pr9c),
+          priceText: '?', paidText: '100', changeText: fmt(ch9),
+          priceSt: pr9, paidSt: paid9, changeSt: ch9, minN: calcMinPieces(ch9),
+          sentence: fmt(pr9a) + ' + ' + fmt(pr9b) + ' + ' + fmt(pr9c) + ' = ' + fmt(pr9) + ' · 100 − ' + fmt(pr9) + ' = ' + fmt(ch9) + ' ทอน ' + fmtTh(ch9),
+          visualSpec: {
+            mode: 'trio',
+            items: [
+              { emoji: trio9[0].emoji, name: trio9[0].name, priceLabel: fmt(pr9a) + ' ฿' },
+              { emoji: trio9[1].emoji, name: trio9[1].name, priceLabel: fmt(pr9b) + ' ฿' },
+              { emoji: trio9[2].emoji, name: trio9[2].name, priceLabel: fmt(pr9c) + ' ฿' }
+            ],
+            speech: trio9[0].emoji + '+' + trio9[1].emoji + '+' + trio9[2].emoji
+          }
+        };
+      } else {
+        // ด่าน 10 (ลูกค้าช้าง 3 ชิ้นใหญ่ จ่ายแบงก์ 500 ฿)
+        var p10 = pickUniqueProducts(1, usedKeys, function (p) { return p.maxB >= 45; })[0];
+        var unit10 = randInt(40, 75) * 100;
+        var pr10 = unit10 * 3;
+        var paid10 = 50000;
+        var ch10 = paid10 - pr10;
+        rec = {
+          slot: slot, itemCount: 3, emoji: p10.emoji,
+          name: p10.name + ' 3 ' + p10.unit + ' ' + p10.unit + 'ละ ' + fmt(unit10) + ' บาท',
+          priceText: fmt(pr10), paidText: '500', changeText: fmt(ch10),
+          priceSt: pr10, paidSt: paid10, changeSt: ch10, minN: calcMinPieces(ch10),
+          sentence: '3 × ' + fmt(unit10) + ' = ' + fmt(pr10) + ' · 500 − ' + fmt(pr10) + ' = ' + fmt(ch10) + ' ทอน ' + fmtTh(ch10),
+          visualSpec: {
+            mode: 'multi', emoji: p10.emoji, shortName: p10.name, count: 3,
+            header: p10.unit + 'ละ', unitPriceLabel: fmt(unit10) + ' ฿', countSub: '3 ' + p10.unit,
+            speech: p10.emoji + ' × 3'
+          }
+        };
+      }
+
+      out.push(rec);
+    }
+    return out;
+  }
+
+  // =========================================================================
+  // 14B. ระบบสุ่มโจทย์และ UI ของเลเวล 2 (ซื้อของเข้าร้าน 10 ด่าน - หลากหลาย ไม่ซ้ำกัน ไม่อิงสูตรบังคับ)
+  // =========================================================================
+  function isL2ItemSelected(itemKey) {
+    for (var i = 0; i < l2Selected.length; i++) {
+      if (l2Selected[i].key === itemKey) return true;
+    }
+    return false;
+  }
+
+  function pickDiverseL2Products(count, usedInL2) {
+    if (Object.keys(usedInL2).length > PRODUCT_CATALOG.length - count) {
+      for (var k in usedInL2) {
+        if (Object.prototype.hasOwnProperty.call(usedInL2, k)) {
+          delete usedInL2[k];
+        }
+      }
+    }
+
+    var tiers = ['snack', 'drink', 'meal', 'fruit', 'stationery'];
+    var result = [];
+    var pickedKeys = {};
+
+    // ดึงสินค้ากระจายจากทุกหมวดหมู่ก่อนเพื่อให้แผงตลาดมีความหลากหลาย
+    for (var t = 0; t < tiers.length && result.length < count; t++) {
+      var tierName = tiers[t];
+      var tierPool = PRODUCT_CATALOG.filter(function (p) {
+        return p.tier === tierName && !usedInL2[p.key] && !pickedKeys[p.key];
+      });
+      if (tierPool.length === 0) {
+        tierPool = PRODUCT_CATALOG.filter(function (p) {
+          return p.tier === tierName && !pickedKeys[p.key];
+        });
+      }
+      if (tierPool.length > 0) {
+        var one = tierPool[Math.floor(Math.random() * tierPool.length)];
+        pickedKeys[one.key] = true;
+        usedInL2[one.key] = true;
+        result.push(one);
+      }
+    }
+
+    // เติมส่วนที่เหลือให้ครบตามจำนวนโดยไม่ซ้ำกัน
+    var restPool = PRODUCT_CATALOG.filter(function (p) {
+      return !usedInL2[p.key] && !pickedKeys[p.key];
+    });
+    if (restPool.length < count - result.length) {
+      restPool = PRODUCT_CATALOG.filter(function (p) { return !pickedKeys[p.key]; });
+    }
+    while (result.length < count && restPool.length > 0) {
+      var idx = Math.floor(Math.random() * restPool.length);
+      var item = restPool.splice(idx, 1)[0];
+      pickedKeys[item.key] = true;
+      usedInL2[item.key] = true;
+      result.push(item);
+    }
+    return result;
+  }
+
+  function generateLevel2Session() {
+    var rounds = [];
+    var usedInL2 = {};
+
+    // 10 ด่านจำลองการเป็นเจ้าของร้านจริง: ไล่ระดับตั้งแต่งบเปิดร้าน 50 บาท จนถึงสต็อกใหญ่ 300–500 บาท
+    var configs = [
+      { maxSlots: 3, budgets: [5000, 6000],          hasSatang: false, intro: 'ด่านที่หนึ่ง เช้านี้มาเปิดร้านกันเถอะจ้า' },
+      { maxSlots: 3, budgets: [7000, 8000],          hasSatang: false, intro: 'ด่านที่สอง ลูกค้าเริ่มเข้าร้านแล้ว มาเติมของเพิ่มกันค่ะ' },
+      { maxSlots: 4, budgets: [8000, 9000],          hasSatang: false, intro: 'ด่านที่สาม ขยายชั้นวางเป็นสี่ช่องแล้วนะคะ มาเลือกซื้อของกันเลย' },
+      { maxSlots: 4, budgets: [10000],               hasSatang: false, intro: 'ด่านที่สี่ วันนี้มีแบงก์ร้อยมาช้อปเข้าร้านจ้า' },
+      { maxSlots: 4, budgets: [10000, 11000],        hasSatang: true,  intro: 'ด่านที่ห้า ตลาดนัดมีป้ายราคาสตางค์ด้วยนะ ลองบวกดูจ้า' },
+      { maxSlots: 4, budgets: [12000, 14000],        hasSatang: false, intro: 'ด่านที่หก ช่วงพักเที่ยงของขายดีมาก มาเติมของเข้าร้านกันค่ะ' },
+      { maxSlots: 4, budgets: [15000],               hasSatang: true,  intro: 'ด่านที่เจ็ด งบเพิ่มเป็นร้อยห้าสิบบาทแล้ว เลือกของให้หลากหลายเลยนะ' },
+      { maxSlots: 4, budgets: [16000, 18000],        hasSatang: false, intro: 'ด่านที่แปด ช่วงบ่ายเด็ก ๆ กำลังจะเลิกเรียน มาตุนขนมกับน้ำกันจ้า' },
+      { maxSlots: 4, budgets: [20000],               hasSatang: true,  intro: 'ด่านที่เก้า เก่งมากเลย วันนี้มีงบสองร้อยบาทพร้อมราคาสตางค์นะคะ' },
+      { maxSlots: 4, budgets: [30000, 50000],        hasSatang: false, intro: 'ด่านสุดท้ายแล้วจ้า พ่อค้าช้างมาส่งของล็อตใหญ่ มาจัดเต็มเข้าร้านกันเลย' }
+    ];
+
+    for (var r = 0; r < configs.length; r++) {
+      var cfg = configs[r];
+      var budgetSt = cfg.budgets[randInt(0, cfg.budgets.length - 1)];
+      var budgetB = Math.round(budgetSt / 100);
+      var picked = pickDiverseL2Products(8, usedInL2);
+
+      // สร้างชุดราคา 8 อย่างที่หลากหลาย: มีอย่างน้อย 1 ชุด 3 ชิ้นที่รวมลงตัวพอดีงบ
+      // และอีก 5 ชิ้นกระจายหลายระดับราคา ทำให้เลือกซื้อได้หลายชุดทั้งแบบลงตัวและเหลือเงินเล็กน้อย
+      var pricesSt = [];
+      if (!cfg.hasSatang) {
+        var pA = randInt(Math.max(8, Math.round(budgetB * 0.17)), Math.max(10, Math.round(budgetB * 0.25)));
+        var pB = randInt(Math.max(pA + 2, Math.round(budgetB * 0.28)), Math.max(pA + 5, Math.round(budgetB * 0.37)));
+        var pC = budgetB - pA - pB;
+        if (pC === pB) {
+          pB -= 1;
+          pC += 1;
+        }
+        pricesSt.push(pA * 100, pB * 100, pC * 100);
+      } else {
+        var sA = randInt(Math.round(budgetB * 0.18), Math.round(budgetB * 0.25)) * 100 + 50;
+        var sB = randInt(Math.round(budgetB * 0.28), Math.round(budgetB * 0.36)) * 100 + 50;
+        var sC = budgetSt - sA - sB;
+        pricesSt.push(sA, sB, sC);
+      }
+
+      var bands = [
+        [0.15, 0.21],
+        [0.22, 0.29],
+        [0.30, 0.37],
+        [0.38, 0.45],
+        [0.46, 0.55]
+      ];
+      for (var bIdx = 0; bIdx < bands.length; bIdx++) {
+        var loB = Math.max(6, Math.round(budgetB * bands[bIdx][0]));
+        var hiB = Math.max(loB + 2, Math.round(budgetB * bands[bIdx][1]));
+        var candSt = randInt(loB, hiB) * 100 + ((cfg.hasSatang && (bIdx === 0 || bIdx === 2)) ? 50 : 0);
+        // เลี่ยงราคาซ้ำกันเพื่อให้เด็กได้คิดเลขหลากหลาย
+        var guard = 0;
+        while (pricesSt.indexOf(candSt) !== -1 && guard < 12) {
+          candSt += 100;
+          guard++;
+        }
+        pricesSt.push(candSt);
+      }
+
+      var catalog = [];
+      for (var i = 0; i < picked.length; i++) {
+        var prod = picked[i];
+        catalog.push({
+          key: prod.key + '_' + r + '_' + i,
+          emoji: prod.emoji,
+          name: prod.name,
+          unit: prod.unit,
+          priceSt: pricesSt[i]
+        });
+      }
+
+      // สลับลำดับสินค้าบนแผงขายส่งไม่ให้เรียงจากถูกไปแพง
+      for (var sh = catalog.length - 1; sh > 0; sh--) {
+        var sw = Math.floor(Math.random() * (sh + 1));
+        var tmp = catalog[sh];
+        catalog[sh] = catalog[sw];
+        catalog[sw] = tmp;
+      }
+
+      var minPriceSt = catalog[0].priceSt;
+      for (var m = 1; m < catalog.length; m++) {
+        if (catalog[m].priceSt < minPriceSt) minPriceSt = catalog[m].priceSt;
+      }
+
+      rounds.push({
+        roundNum: r + 1,
+        maxSlots: cfg.maxSlots,
+        budgetSt: budgetSt,
+        hasSatang: cfg.hasSatang,
+        introSpeech: cfg.intro,
+        catalog: catalog,
+        minPriceSt: minPriceSt
+      });
+    }
+    return rounds;
+  }
+
+  function spawnL2BudgetMoney(budgetSt) {
+    for (var i = 0; i < l2BudgetMeshes.length; i++) {
+      scene.remove(l2BudgetMeshes[i]);
+    }
+    l2BudgetMeshes = [];
+
+    // แยกงบประมาณเป็นธนบัตร/เหรียญไทย 3 มิติวางบนฝั่งขวาของเคาน์เตอร์
+    var denomsDesc = [50000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 25];
+    var rem = budgetSt;
+    var pieces = [];
+    for (var d = 0; d < denomsDesc.length; d++) {
+      while (rem >= denomsDesc[d] && pieces.length < 6) {
+        pieces.push(denomsDesc[d]);
+        rem -= denomsDesc[d];
+      }
+    }
+
+    var isPortrait = window.innerHeight > window.innerWidth;
+    var baseX = isPortrait ? 0.92 : 1.18;
+    for (var k = 0; k < pieces.length; k++) {
+      var m = createMoneyMesh(pieces[k]);
+      if (!m) continue;
+      if (m.userData.moneyType === 'note') {
+        m.rotation.set(-0.42, -0.22, ((k % 3) - 1) * 0.14);
+        m.position.set(baseX + (k * 0.04), 1.24 + k * 0.045, 0.98 - k * 0.03);
+      } else {
+        m.rotation.set(Math.PI / 2 - 0.25, 0, -0.2);
+        m.position.set(baseX + (k * 0.06), 1.22 + k * 0.02, 1.02);
+      }
+      m.visible = false;
+      scene.add(m);
+      l2BudgetMeshes.push(m);
+    }
+  }
+
+  function renderL2SlotsUI() {
+    var rec = l2Session[l2RoundIndex];
+    if (!rec) return;
+    l2SlotListEl.innerHTML = '';
+
+    for (var i = 0; i < rec.maxSlots; i++) {
+      (function (slotIdx) {
+        var item = l2Selected[slotIdx] || null;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        if (!item) {
+          btn.className = 'l2-slot empty';
+          btn.innerHTML = '<span>+ ช่องว่าง</span>';
+        } else {
+          btn.className = 'l2-slot filled';
+          btn.innerHTML =
+            '<span class="l2-slot-x">×</span>' +
+            '<span class="l2-slot-emoji">' + item.emoji + '</span>' +
+            '<span class="l2-slot-price">' + fmt(item.priceSt) + ' ฿</span>';
+          btn.addEventListener('pointerdown', function (e) {
+            e.preventDefault();
+            btn.blur();
+            if (performance.now() < ignoreInputUntil) return;
+            if (gameState !== 'L2_INPUT' || isProcessingAnswer) return;
+            l2Selected.splice(slotIdx, 1);
+            playTone('sine', 520, 380, 0.08, 0.1, 0);
+            renderL2SlotsUI();
+            renderL2MarketUI();
+            updateL2Shelf3D(-1);
+            updateHUD(false);
+          });
+        }
+        l2SlotListEl.appendChild(btn);
+      })(i);
+    }
+
+    if (l2Selected.length === 0) {
+      btnL2BuyEl.classList.add('empty');
+    } else {
+      btnL2BuyEl.classList.remove('empty');
+    }
+  }
+
+  function renderL2MarketUI() {
+    var rec = l2Session[l2RoundIndex];
+    if (!rec) return;
+    l2MarketEl.innerHTML = '';
+
+    for (var i = 0; i < rec.catalog.length; i++) {
+      (function (item) {
+        var alreadyPicked = isL2ItemSelected(item.key);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'l2-item-btn' + (alreadyPicked ? ' picked' : '');
+        btn.innerHTML =
+          (alreadyPicked ? '<span class="l2-item-check">✓</span>' : '') +
+          '<span class="l2-item-emoji">' + item.emoji + '</span>' +
+          '<span class="l2-item-info">' +
+            '<span class="l2-item-name">' + item.name + '</span>' +
+            '<span class="l2-item-price">' + fmt(item.priceSt) + ' ฿</span>' +
+          '</span>';
+        btn.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          btn.blur();
+          onTapL2Product(item);
+        });
+        l2MarketEl.appendChild(btn);
+      })(rec.catalog[i]);
+    }
+  }
+
+  function enterLevel2Round() {
+    if (l2RoundIndex < 0) l2RoundIndex = 0;
+    if (l2RoundIndex >= L2_TOTAL_ROUNDS) l2RoundIndex = L2_TOTAL_ROUNDS - 1;
+
+    stopSpeech();
+    clearRoundObjects();
+    setLevelModeUI(2);
+
+    l2Selected = [];
+    l2Verdict = '';
+    l2MissCount = 0;
+    isProcessingAnswer = true;
+    phaseT = 0;
+    arriveDingPlayed = false;
+    bellAnimT = 0;
+    stepSoundTimer = 0.08;
+
+    var rec = l2Session[l2RoundIndex];
+    // พ่อค้าส่งสัตว์น่ารัก วน 4 ชนิด และด่าน 10 สุดท้ายเป็นพ่อค้าช้างตัวใหญ่
+    var vendorSpecies = (l2RoundIndex === L2_TOTAL_ROUNDS - 1) ? 4 : (l2RoundIndex % 4);
+    activeCustomer = createCustomerMesh(vendorSpecies);
+    activeCustomer.position.set(0, 0, -6);
+    scene.add(activeCustomer);
+
+    updateL2Shelf3D(-1);
+    l2ShelfGroup.scale.setScalar(0.01);
+    spawnL2BudgetMoney(rec.budgetSt);
+    renderL2SlotsUI();
+    renderL2MarketUI();
+    updateHUD(false);
+    setSpeechBubble('งบ ' + fmt(rec.budgetSt) + ' ฿ ซื้ออะไรดี?', false);
+    prefetchAiFemaleAudio(buildL2OrderSpeech(rec), 'order');
+    if (l2RoundIndex + 1 < l2Session.length) {
+      prefetchAiFemaleAudio(buildL2OrderSpeech(l2Session[l2RoundIndex + 1]), 'order');
+    }
+
+    gameState = 'L2_ARRIVE';
+  }
+
+  function onTapL2Product(item) {
+    if (performance.now() < ignoreInputUntil) return;
+    if (gameState !== 'L2_INPUT' || isProcessingAnswer) return;
+
+    var rec = l2Session[l2RoundIndex];
+    if (!rec) return;
+
+    if (isL2ItemSelected(item.key)) {
+      playTone('triangle', 320, 260, 0.1, 0.1, 0);
+      showToast('หยิบ ' + item.name + ' ใส่ชั้นแล้วนะ ห้ามซื้อของซ้ำกันจ้า!', 2.0);
+      return;
+    }
+
+    if (l2Selected.length >= rec.maxSlots) {
+      showToast('ช่องว่างเต็มครบ ' + rec.maxSlots + ' ช่องแล้ว แตะของบนแถบเพื่อเปลี่ยนได้นะ', 2.2);
+      return;
+    }
+
+    if (speechMesh.visible) {
+      speechMesh.visible = false;
+      questionMarkSprite.visible = false;
+    }
+
+    var slotIdx = l2Selected.length;
+    l2Selected.push(item);
+    if (l2Slots3D[slotIdx]) {
+      l2Slots3D[slotIdx].popT = 0.25;
+    }
+    playCoinSound();
+    renderL2SlotsUI();
+    renderL2MarketUI();
+    updateL2Shelf3D(-1);
+    updateHUD(false);
+  }
+
+  function onTapL2Reset() {
+    if (performance.now() < ignoreInputUntil) return;
+    if (gameState !== 'L2_INPUT' || isProcessingAnswer) return;
+    if (l2Selected.length === 0) return;
+
+    l2Selected = [];
+    playTone('sine', 420, 280, 0.1, 0.1, 0);
+    renderL2SlotsUI();
+    renderL2MarketUI();
+    updateL2Shelf3D(-1);
+    updateHUD(false);
+  }
+
+  function onTapL2Buy() {
+    if (performance.now() < ignoreInputUntil) return;
+    if (gameState !== 'L2_INPUT' || isProcessingAnswer) return;
+
+    if (l2Selected.length === 0) {
+      showToast('เลือกสินค้าใส่ช่องว่างในร้านก่อนนะ', 1.8);
+      return;
+    }
+
+    isProcessingAnswer = true;
+    questionMarkSprite.visible = false;
+    judgeLevel2();
+  }
+
+  function judgeLevel2() {
+    var rec = l2Session[l2RoundIndex];
+    var totalSt = 0;
+    for (var i = 0; i < l2Selected.length; i++) {
+      totalSt += l2Selected[i].priceSt;
+    }
+    var leftoverSt = rec.budgetSt - totalSt;
+
+    // หาราคาสินค้าที่ยังไม่ได้เลือกที่ถูกที่สุด เพื่อดูว่าใช้เงินได้คุ้มค่าแค่ไหน
+    var minUnpickedSt = 999999;
+    for (var c = 0; c < rec.catalog.length; c++) {
+      if (!isL2ItemSelected(rec.catalog[c].key) && rec.catalog[c].priceSt < minUnpickedSt) {
+        minUnpickedSt = rec.catalog[c].priceSt;
+      }
+    }
+
+    if (totalSt > rec.budgetSt) {
+      l2Verdict = 'OVER';
+      l2BonusReason = '';
+      streak = 0;
+      l2MissCount += 1;
+    } else if (l2Selected.length < 2) {
+      l2Verdict = 'TOO_FEW';
+      l2BonusReason = '';
+      streak = 0;
+      l2MissCount += 1;
+    } else {
+      // เลือกซื้อของไม่ซ้ำกันได้ตั้งแต่ 2 อย่างขึ้นไปและไม่เกินงบ ถือว่าผ่าน (ไม่อิงสูตรบังคับ)
+      l2Verdict = 'OK';
+      streak += 1;
+      score += 120 + Math.max(0, streak - 1) * 25;
+      l2CorrectTotal += 1;
+      if (l2MissCount === 0) {
+        l2FirstTryCorrect += 1;
+      }
+      if (leftoverSt === 0) {
+        l2BonusReason = 'EXACT';
+        score += 50;
+        bonusCount += 1;
+      } else if (leftoverSt < minUnpickedSt || l2Selected.length === rec.maxSlots) {
+        l2BonusReason = 'SMART';
+        score += 50;
+        bonusCount += 1;
+      } else {
+        l2BonusReason = 'GOOD';
+      }
+    }
+
+    gameState = 'L2_CHECK';
+    phaseT = 0;
+    setSpeechBubble('ขอคิดราคาดูนะ…', false);
+  }
+
+  function finishLevel2Round() {
+    l2RoundIndex += 1;
+    l2MissCount = 0;
+    if (l2RoundIndex < L2_TOTAL_ROUNDS) {
+      enterLevel2Round();
+    } else {
+      enterEnd();
+    }
+  }
+
+  function startLevel2() {
+    ensureAudio();
+    stopSpeech();
+    endModalEl.style.display = 'none';
+    howtoEl.style.display = 'none';
+    hideToast();
+
+    currentLevel = 2;
+    l2RoundIndex = 0;
+    l2CorrectTotal = 0;
+    l2FirstTryCorrect = 0;
+    l2MissCount = 0;
+    l2Selected = [];
+    l2Session = generateLevel2Session();
+    ignoreInputUntil = performance.now() + 300;
+
+    enterLevel2Round();
+  }
+
+  // =========================================================================
+  // 15. ลำดับสเตตแมชชีนหลัก
+  // =========================================================================
+  function enterArrive() {
+    if (qIndex < 0) qIndex = 0;
+    if (qIndex > TOTAL_LEVELS - 1) qIndex = TOTAL_LEVELS - 1;
+
+    stopSpeech();
+    clearRoundObjects();
+    setLevelModeUI(1);
+    verdict = '';
+    given = [];
+    flights = [];
+    pendingTon = false;
+    missCount = 0;
+    isProcessingAnswer = true;
+    phaseT = 0;
+    arriveDingPlayed = false;
+    bellAnimT = 0;
+    stepSoundTimer = 0.08;
+
+    var rec = session[qIndex];
+    var speciesIdx = (qIndex === TOTAL_LEVELS - 1) ? 4 : (qIndex % 4);
+    activeCustomer = createCustomerMesh(speciesIdx);
+    activeCustomer.position.set(0, 0, -6);
+    scene.add(activeCustomer);
+
+    var spec = getItemVisualSpec(rec);
+    updateProductShowcase(rec);
+    productShowcaseGroup.scale.setScalar(0.01);
+    updateHUD(false);
+    updateChipsUI();
+    setSpeechBubble(spec.speech, true);
+    prefetchAiFemaleAudio(buildOrderSpeech(rec), 'order');
+    if (qIndex + 1 < session.length) {
+      prefetchAiFemaleAudio(buildOrderSpeech(session[qIndex + 1]), 'order');
+    }
+
+    paidMesh = createMoneyMesh(rec.paidSt);
+    if (paidMesh) {
+      if (rec.paidSt === 1000) {
+        paidMesh.rotation.set(Math.PI / 2 - 0.25, 0, -0.2);
+      } else {
+        paidMesh.rotation.set(-0.35, -0.2, 0);
+      }
+      paidMesh.position.set(0.95, 1.24, -0.6);
+      paidMesh.visible = false;
+      scene.add(paidMesh);
+    }
+
+    if ((rec.priceSt % 100 !== 0 || rec.changeSt % 100 !== 0) && !satangUnlocked) {
+      satangUnlocked = true;
+      setSatangDrawerVisible(true);
+      showToast('เปิดลิ้นชักสตางค์! 100 สตางค์ = 1 บาท', 3.0);
+    }
+
+    gameState = 'ARRIVE';
+  }
+
+  function onTapDrawerMoney(st, btnEl) {
+    if (performance.now() < ignoreInputUntil) return;
+    if (gameState !== 'INPUT' || isProcessingAnswer) return;
+
+    if (given.length + flights.length >= 15) {
+      showToast('จานเต็มแล้ว ลองใช้เหรียญหรือธนบัตรที่มีค่ามากกว่านี้นะ', 2.2);
+      return;
+    }
+
+    if (speechMesh.visible) {
+      speechMesh.visible = false;
+      questionMarkSprite.visible = false;
+    }
+
+    var mesh = createMoneyMesh(st);
+    if (!mesh) return;
+
+    var startX = 0;
+    if (btnEl) {
+      var rect = btnEl.getBoundingClientRect();
+      var nx = ((rect.left + rect.width / 2) / Math.max(1, window.innerWidth)) * 2 - 1;
+      startX = nx * 1.4;
+    }
+    var startPos = new THREE.Vector3(startX, 0.55, 2.35);
+    var slotIdx = given.length + flights.length;
+    var targetTr = getPlateSlotTransform(slotIdx, mesh.userData.moneyType);
+
+    mesh.position.copy(startPos);
+    scene.add(mesh);
+
+    flights.push({
+      st: st,
+      mesh: mesh,
+      t: 0,
+      start: startPos,
+      end: new THREE.Vector3(targetTr.x, targetTr.y, targetTr.z),
+      endRot: targetTr
+    });
+
+    btnTonEl.classList.remove('empty');
+  }
+
+  function onTapReset() {
+    if (performance.now() < ignoreInputUntil) return;
+    if (gameState !== 'INPUT' || isProcessingAnswer) return;
+    if (given.length === 0 && flights.length === 0) return;
+
+    clearFlights();
+    given = [];
+    clearPlateMeshes();
+    updateChipsUI();
+    playTone('sine', 420, 280, 0.1, 0.1, 0);
+  }
+
+  function onTapTon() {
+    if (performance.now() < ignoreInputUntil) return;
+    if (gameState !== 'INPUT' || isProcessingAnswer) return;
+
+    if (given.length + flights.length === 0) {
+      showToast('วางเงินลงจานก่อนนะ', 1.8);
+      return;
+    }
+
+    isProcessingAnswer = true;
+    questionMarkSprite.visible = false;
+    if (flights.length > 0) {
+      pendingTon = true;
+    } else {
+      judge();
+    }
+  }
+
+  // judge() — จุดเดียวที่เปลี่ยนคะแนน
+  function judge() {
+    var rec = session[qIndex];
+    var sum = 0;
+    for (var i = 0; i < given.length; i++) {
+      sum += given[i];
+    }
+
+    if (sum === rec.changeSt) {
+      verdict = 'OK';
+      streak += 1;
+      score += 100 + Math.max(0, streak - 1) * 25;
+      correctTotal += 1;
+      if (missCount === 0) {
+        firstTryCorrect += 1;
+      }
+      if (given.length === rec.minN) {
+        score += 50;
+        bonusCount += 1;
+      }
+    } else {
+      verdict = sum < rec.changeSt ? 'SHORT' : 'OVER';
+      streak = 0;
+      missCount += 1;
+    }
+
+    gameState = 'CHECK';
+    phaseT = 0;
+    setSpeechBubble('ขอนับดูนะ…', false);
+  }
+
+  function spawnCelebrateStars() {
+    clearCelebrateStars();
+    var originZ = (activeCustomer && activeCustomer.userData.speciesIdx === 4) ? -1.4 : -0.1;
+    for (var i = 0; i < 28; i++) {
+      var m = new THREE.Mesh(starGeo, starMats[i % starMats.length]);
+      m.position.set(0, 1.5, originZ);
+      var angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.25;
+      var spd = 1.4 + Math.random() * 1.6;
+      scene.add(m);
+      celebrateStars.push({
+        mesh: m,
+        vx: Math.cos(angle) * spd,
+        vy: 1.5 + Math.random() * 2.1,
+        vz: Math.sin(angle) * spd * 0.6,
+        rotSpd: (Math.random() - 0.5) * 8
+      });
+    }
+  }
+
+  function finishCurrentCustomer() {
+    qIndex += 1;
+    missCount = 0;
+    if (qIndex < TOTAL_LEVELS) {
+      enterArrive();
+    } else {
+      enterEnd();
+    }
+  }
+
+  function enterEnd() {
+    gameState = 'END';
+    isProcessingAnswer = true;
+    stopSpeech();
+    clearRoundObjects();
+    hideToast();
+
+    if (currentLevel === 1) {
+      var starsNum = firstTryCorrect >= 8 ? 3 : (firstTryCorrect >= 5 ? 2 : 1);
+      var starStr = '';
+      for (var i = 0; i < 3; i++) {
+        starStr += i < starsNum ? '⭐' : '☆';
+      }
+      endTitleEl.textContent = 'ผ่านเลเวล 1! ขายหมดเกลี้ยง 🎉';
+      endStarsEl.textContent = starStr;
+      endCorrectEl.textContent = 'ทอนถูก ' + correctTotal + '/' + TOTAL_LEVELS + ' ด่าน';
+      endSubEl.textContent = 'พร้อมไปเลเวล 2 แล้ว! มาคำนวณงบแล้วซื้อของมาเติมช่องว่างในร้านกันเถอะ 🛒';
+      endScoreEl.textContent = '⭐ ' + score;
+      endBonusEl.textContent = '🏅 ' + bonusCount;
+      btnGoLevel2El.style.display = 'block';
+      btnReplayL2El.style.display = 'none';
+      btnPlayAgainEl.textContent = 'เล่นเลเวล 1 ใหม่ 🔄';
+      endModalEl.style.display = 'flex';
+      playSuccessChord();
+    } else {
+      var l2Stars = l2FirstTryCorrect >= 8 ? 3 : (l2FirstTryCorrect >= 5 ? 2 : 1);
+      var l2StarStr = '';
+      for (var j = 0; j < 3; j++) {
+        l2StarStr += j < l2Stars ? '⭐' : '☆';
+      }
+      endTitleEl.textContent = 'สุดยอดเจ้าของร้าน! ผ่านครบ 2 เลเวล 🏆';
+      endStarsEl.textContent = l2StarStr;
+      endCorrectEl.textContent = 'ซื้อของเข้าร้านสำเร็จ ' + l2CorrectTotal + '/' + L2_TOTAL_ROUNDS + ' ด่าน';
+      endSubEl.textContent = 'เติมของเต็มร้านครบทั้ง 10 ด่าน แถมคำนวณเงินได้แม่นสุด ๆ พร้อมเปิดร้านรอบใหม่แล้วจ้า!';
+      endScoreEl.textContent = '⭐ ' + score;
+      endBonusEl.textContent = '🏅 ' + bonusCount;
+      btnGoLevel2El.style.display = 'none';
+      btnReplayL2El.style.display = 'block';
+      btnPlayAgainEl.textContent = 'เล่นใหม่ตั้งแต่เลเวล 1 🔄';
+      endModalEl.style.display = 'flex';
+      playSuccessChord();
+    }
+  }
+
+  // newGame() ฟังก์ชันเดียวใช้ทั้งปุ่มเริ่มและปุ่มเล่นอีกครั้ง
+  function newGame() {
+    ensureAudio();
+    stopSpeech();
+
+    for (var i = 0; i < allTimers.length; i++) {
+      clearTimeout(allTimers[i]);
+    }
+    allTimers = [];
+
+    endModalEl.style.display = 'none';
+    howtoEl.style.display = 'none';
+    hideToast();
+
+    currentLevel = 1;
+    pausedFrom = 'HOWTO';
+    score = 0;
+    streak = 0;
+    qIndex = 0;
+    correctTotal = 0;
+    firstTryCorrect = 0;
+    missCount = 0;
+    bonusCount = 0;
+    isProcessingAnswer = true;
+    pendingTon = false;
+    verdict = '';
+    given = [];
+    flights = [];
+    satangUnlocked = false;
+    phaseT = 0;
+    stepIdx = 0;
+    countList = [];
+    running = 0;
+    session = generateSession();
+    l2RoundIndex = 0;
+    l2Session = [];
+    l2Selected = [];
+    l2CorrectTotal = 0;
+    l2FirstTryCorrect = 0;
+    l2MissCount = 0;
+
+    setSatangDrawerVisible(false);
+    setLevelModeUI(1);
+    clearRoundObjects();
+    hudEl.style.display = '';
+    ignoreInputUntil = performance.now() + 300;
+
+    enterArrive();
+  }
+
+  // =========================================================================
+  // 16. ผูก Event Listeners ครั้งเดียว
+  // =========================================================================
+  btnStartEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    btnStartEl.blur();
+    newGame();
+  });
+
+  btnResumeEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    btnResumeEl.blur();
+    howtoEl.style.display = 'none';
+    gameState = pausedFrom;
+    ignoreInputUntil = performance.now() + 300;
+  });
+
+  btnHelpEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    btnHelpEl.blur();
+    if (gameState === 'HOWTO' || gameState === 'PAUSED') return;
+    stopSpeech();
+    pausedFrom = gameState;
+    gameState = 'PAUSED';
+    btnStartEl.style.display = 'none';
+    btnResumeEl.style.display = 'block';
+    howtoEl.style.display = 'flex';
+  });
+
+  btnSoundToggleEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    btnSoundToggleEl.blur();
+    ensureAudio();
+    soundEnabled = !soundEnabled;
+    btnSoundToggleEl.textContent = soundEnabled ? '🔊' : '🔇';
+    if (soundEnabled) {
+      btnSoundToggleEl.classList.remove('muted');
+      playServiceBellSound();
+    } else {
+      btnSoundToggleEl.classList.add('muted');
+      stopSpeech();
+    }
+  });
+
+  btnVoiceReplayEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    btnVoiceReplayEl.blur();
+    if (gameState === 'HOWTO' || gameState === 'PAUSED' || gameState === 'END') return;
+    ensureAudio();
+    if (!soundEnabled) {
+      showToast('เปิดเสียงที่ปุ่ม 🔇 ก่อนนะ', 1.6);
+      return;
+    }
+    if (currentLevel === 2) {
+      if (l2Session.length === 0 || !l2Session[l2RoundIndex]) return;
+      bellAnimT = 0.42;
+      playServiceBellSound();
+      speakThai(buildL2OrderSpeech(l2Session[l2RoundIndex]), 'order');
+      return;
+    }
+    if (session.length === 0 || !session[qIndex]) return;
+    bellAnimT = 0.42;
+    playServiceBellSound();
+    speakThai(buildOrderSpeech(session[qIndex]), 'order');
+  });
+
+  btnResetEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    btnResetEl.blur();
+    onTapReset();
+  });
+
+  btnTonEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    btnTonEl.blur();
+    onTapTon();
+  });
+
+  btnL2ResetEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    btnL2ResetEl.blur();
+    onTapL2Reset();
+  });
+
+  btnL2BuyEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    btnL2BuyEl.blur();
+    onTapL2Buy();
+  });
+
+  btnGoLevel2El.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    btnGoLevel2El.blur();
+    startLevel2();
+  });
+
+  btnReplayL2El.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    btnReplayL2El.blur();
+    startLevel2();
+  });
+
+  btnPlayAgainEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    btnPlayAgainEl.blur();
+    newGame();
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.repeat) return;
+    if (e.key === 'Backspace' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+    }
+    if (performance.now() < ignoreInputUntil) return;
+    if (isProcessingAnswer) return;
+
+    if (gameState === 'INPUT') {
+      if (e.key === 'Backspace') {
+        onTapReset();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        onTapTon();
+      }
+    } else if (gameState === 'L2_INPUT') {
+      if (e.key === 'Backspace') {
+        onTapL2Reset();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        onTapL2Buy();
+      }
+    }
+  });
+
+  // =========================================================================
+  // 17. อัปเดตเกมในแต่ละเฟรม (จับเวลาด้วย dt ทั้งหมด ไม่ใช้ setTimeout)
+  // =========================================================================
+  function updateAmbient(dt) {
+    ambientTime += dt;
+    for (var i = 0; i < sceneClouds.length; i++) {
+      var cl = sceneClouds[i];
+      cl.mesh.position.x += cl.spd * dt;
+      if (cl.mesh.position.x > 8.5) {
+        cl.mesh.position.x = -8.5;
+      }
+      cl.mesh.position.y = cl.baseY + Math.sin(ambientTime * 0.6 + cl.phase) * 0.08;
+    }
+    for (var j = 0; j < ambientFloaters.length; j++) {
+      var af = ambientFloaters[j];
+      af.mesh.position.y = af.baseY + Math.sin(ambientTime * af.spd + af.phase) * 0.22;
+      af.mesh.position.x = af.baseX + Math.cos(ambientTime * af.spd * 0.7 + af.phase) * 0.14;
+      af.mesh.rotation.y += dt * 1.4;
+      af.mesh.rotation.x += dt * 0.9;
+    }
+    // แอนิเมชันกริ่งทองบนเคาน์เตอร์ตอนถูกกด
+    if (bellAnimT > 0) {
+      bellAnimT = Math.max(0, bellAnimT - dt);
+      var pBell = bellAnimT / 0.45;
+      bellBtn.position.y = 0.145 - Math.sin(pBell * Math.PI) * 0.022;
+      bellGrp.rotation.z = Math.sin(pBell * Math.PI * 6) * 0.11 * pBell;
+      bellGrp.scale.setScalar(1 + Math.sin(pBell * Math.PI) * 0.1);
+    } else {
+      bellBtn.position.y = 0.145;
+      bellGrp.rotation.z = 0;
+      bellGrp.scale.setScalar(1);
+    }
+  }
+
+  function updateCustomerCuteAnim(dt) {
+    if (!activeCustomer) return;
+    var ud = activeCustomer.userData;
+    // แอนิเมชันกะพริบตาเป็นธรรมชาติ
+    if (ud.eyeLGroup && ud.eyeRGroup) {
+      if (ud.blinkDur > 0) {
+        ud.blinkDur -= dt;
+        var sy = ud.blinkDur > 0 ? 0.12 : 1.0;
+        ud.eyeLGroup.scale.y = sy;
+        ud.eyeRGroup.scale.y = sy;
+      } else {
+        ud.blinkTimer -= dt;
+        if (ud.blinkTimer <= 0) {
+          ud.blinkDur = 0.12;
+          ud.blinkTimer = 2.4 + Math.random() * 2.4;
+        }
+      }
+    }
+    // หูกระดิกเบา ๆ น่ารัก
+    if (ud.earAnimGroup) {
+      ud.earAnimGroup.rotation.z = Math.sin(ambientTime * 3.0) * 0.04;
+    }
+  }
+
+  function updateGame(dt) {
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) {
+        hideToast();
+      }
+    }
+
+    // แอนิเมชันดาว 28 ชิ้นตอนฉลอง (ใช้ร่วมกันทั้งเลเวล 1 และเลเวล 2)
+    for (var si = celebrateStars.length - 1; si >= 0; si--) {
+      var stObj = celebrateStars[si];
+      stObj.vy -= 4.8 * dt;
+      stObj.mesh.position.x += stObj.vx * dt;
+      stObj.mesh.position.y += stObj.vy * dt;
+      stObj.mesh.position.z += stObj.vz * dt;
+      stObj.mesh.rotation.x += stObj.rotSpd * dt;
+      stObj.mesh.rotation.y += stObj.rotSpd * dt;
+      if (stObj.mesh.position.y < -0.5) {
+        scene.remove(stObj.mesh);
+        celebrateStars.splice(si, 1);
+      }
+    }
+
+    // =======================================================================
+    // โหมดเลเวล 2: ซื้อของเข้าร้าน (L2_ARRIVE → L2_INPUT → L2_CHECK → L2_COUNT / L2_REACT → L2_CELEBRATE)
+    // =======================================================================
+    if (currentLevel === 2) {
+      var l2Rec = l2Session[l2RoundIndex];
+      if (!l2Rec) return;
+
+      updateCustomerCuteAnim(dt);
+      var l2TargetZ = (activeCustomer && activeCustomer.userData.speciesIdx === 4) ? -1.4 : -0.1;
+
+      // แอนิเมชันเด้งเบา ๆ เมื่อหยิบสินค้าลงช่องวาง 3 มิติ
+      for (var sl = 0; sl < l2Slots3D.length; sl++) {
+        if (l2Slots3D[sl].popT > 0) {
+          l2Slots3D[sl].popT = Math.max(0, l2Slots3D[sl].popT - dt);
+          var pPop = l2Slots3D[sl].popT / 0.25;
+          l2Slots3D[sl].group.scale.setScalar(1 + Math.sin(pPop * Math.PI) * 0.18);
+        } else {
+          l2Slots3D[sl].group.scale.setScalar(1);
+        }
+      }
+
+      if (gameState === 'L2_ARRIVE') {
+        phaseT += dt;
+        if (phaseT < 0.72) {
+          stepSoundTimer -= dt;
+          if (stepSoundTimer <= 0) {
+            playFootstepSound();
+            stepSoundTimer = 0.21;
+          }
+        }
+        if (l2ShelfGroup.visible) {
+          var sP = Math.min(1, phaseT / 0.38);
+          var sEase = 1 - Math.pow(1 - sP, 3);
+          l2ShelfGroup.scale.setScalar(Math.max(0.01, l2ShelfBaseScale * sEase));
+        }
+        if (activeCustomer) {
+          var wP = Math.min(1, phaseT / 0.8);
+          var wEase = 1 - Math.pow(1 - wP, 3);
+          activeCustomer.position.z = -6 + (l2TargetZ - (-6)) * wEase;
+          activeCustomer.position.y = wP < 1 ? Math.abs(Math.sin(wP * Math.PI * 4)) * 0.14 : 0;
+        }
+        if (phaseT >= 0.55) {
+          if (!arriveDingPlayed) {
+            arriveDingPlayed = true;
+            for (var bm = 0; bm < l2BudgetMeshes.length; bm++) {
+              l2BudgetMeshes[bm].visible = true;
+            }
+            bellAnimT = 0.45;
+            playServiceBellSound();
+            speakThai(buildL2OrderSpeech(l2Rec), 'order');
+          }
+        }
+        if (phaseT >= 1.2) {
+          if (activeCustomer) activeCustomer.position.set(0, 0, l2TargetZ);
+          l2ShelfGroup.scale.setScalar(l2ShelfBaseScale);
+          speechMesh.visible = false;
+          gameState = 'L2_INPUT';
+          isProcessingAnswer = false;
+          phaseT = 0;
+        }
+      } else if (gameState === 'L2_INPUT') {
+        phaseT += dt;
+        if (activeCustomer) {
+          activeCustomer.position.y = Math.sin(phaseT * 2.4) * 0.025;
+          if (activeCustomer.userData.headGroup) {
+            activeCustomer.userData.headGroup.rotation.z *= Math.max(0, 1 - dt * 8);
+          }
+        }
+      } else if (gameState === 'L2_CHECK') {
+        phaseT += dt;
+        if (activeCustomer && activeCustomer.userData.headGroup) {
+          activeCustomer.userData.headGroup.rotation.z = Math.sin(phaseT * 10) * 0.05;
+        }
+        if (phaseT >= 0.6) {
+          if (l2Verdict === 'OK') {
+            l2CountIdx = 0;
+            l2Running = 0;
+            phaseT = 0.5;
+            gameState = 'L2_COUNT';
+            setSpeechBubble('เริ่มรวมราคาเลย!', false);
+          } else {
+            gameState = 'L2_REACT';
+            phaseT = 0;
+            playCuriousSound();
+            if (activeCustomer && activeCustomer.userData.headGroup) {
+              activeCustomer.userData.headGroup.rotation.z = (l2Verdict === 'OVER' ? -0.14 : 0.14);
+            }
+            if (activeCustomer) {
+              questionMarkSprite.position.set(0.45, activeCustomer.userData.speciesIdx === 4 ? 2.45 : 2.02, l2TargetZ + 0.15);
+              questionMarkSprite.visible = true;
+            }
+            if (l2Verdict === 'OVER') {
+              var ovText = 'อุ๊ย ราคารวมเกินเงินที่มีนะคะ ลองคำนวณใหม่แล้วเอาออกสักอย่างดูนะจ๊ะ';
+              setSpeechBubble(ovText, false);
+              showToast('เงินไม่พอนะ ลองคำนวณราคาแล้วเปลี่ยนหรือเอาของออกดูจ้า', 2.6);
+            } else {
+              var tfText = 'ลองเลือกซื้อหลาย ๆ อย่างดูนะคะ เงินที่มีซื้อได้มากกว่าหนึ่งอย่างเลยจ้า';
+              setSpeechBubble(tfText, false);
+              showToast('ลองเลือกซื้อของไม่ซ้ำกันอย่างน้อย 2 อย่างดูนะ เงินพอซื้อได้หลายอย่างเลย!', 2.6);
+            }
+          }
+        }
+      } else if (gameState === 'L2_COUNT') {
+        phaseT += dt;
+        if (l2CountIdx < l2Selected.length) {
+          if (phaseT >= 0.78) {
+            phaseT = 0;
+            var pickedItem = l2Selected[l2CountIdx];
+            l2Running += pickedItem.priceSt;
+            var hasSat = (l2Running % 100 !== 0) || (pickedItem.priceSt % 100 !== 0);
+            setSpeechBubble(pickedItem.emoji + ' รวม ' + (hasSat ? fmtTh(l2Running) : (fmt(l2Running) + ' บาท')), false);
+            playCountTone(l2CountIdx);
+            updateL2Shelf3D(l2CountIdx);
+            if (l2Slots3D[l2CountIdx]) l2Slots3D[l2CountIdx].popT = 0.25;
+            if (activeCustomer) activeCustomer.position.y = 0.1;
+            l2CountIdx += 1;
+          } else if (activeCustomer) {
+            activeCustomer.position.y *= Math.max(0, 1 - dt * 10);
+          }
+        } else if (phaseT >= 0.75) {
+          updateHUD(true);
+          var leftSt = l2Rec.budgetSt - l2Running;
+          var leftText = leftSt === 0 ? 'พอดีงบเป๊ะ! +โบนัส 🏅' : ('เหลือเงิน ' + fmtTh(leftSt) + (l2BonusReason === 'SMART' ? ' คุ้มมาก! +โบนัส 🏅' : ''));
+          var speechEnd = leftSt === 0 ? 'พอดีงบเป๊ะ! สุดยอด!' : ('เก่งมาก! เหลือ ' + fmtTh(leftSt));
+          var toastMsg = 'ซื้อของเข้าร้านสำเร็จ! ได้ ' + l2Selected.length + ' อย่าง รวม ' + fmtTh(l2Running) + ' (' + leftText + ')';
+          showToast(toastMsg, 3.2);
+          setSpeechBubble(speechEnd, false);
+          playSuccessChord();
+          spawnCelebrateStars();
+          gameState = 'L2_CELEBRATE';
+          phaseT = 0;
+        }
+      } else if (gameState === 'L2_REACT') {
+        phaseT += dt;
+        if (phaseT >= 0.6) {
+          gameState = 'L2_INPUT';
+          isProcessingAnswer = false;
+          phaseT = 0;
+        }
+      } else if (gameState === 'L2_CELEBRATE') {
+        phaseT += dt;
+        if (activeCustomer) {
+          if (phaseT < 1.0) {
+            activeCustomer.position.y = Math.abs(Math.sin(phaseT * Math.PI * 5)) * 0.28;
+            activeCustomer.rotation.y = Math.sin(phaseT * Math.PI * 4) * 0.25;
+          } else {
+            var outL2 = Math.min(1, (phaseT - 1.0) / 0.85);
+            activeCustomer.rotation.y = Math.PI;
+            activeCustomer.position.z = l2TargetZ + (-6 - l2TargetZ) * outL2;
+            activeCustomer.position.y = Math.abs(Math.sin(outL2 * Math.PI * 4)) * 0.16;
+          }
+        }
+        if (phaseT >= 1.85) {
+          finishLevel2Round();
+        }
+      }
+      return;
+    }
+
+    var rec = session[qIndex];
+    if (!rec) return;
+
+    updateCustomerCuteAnim(dt);
+
+    var targetZ = (qIndex === TOTAL_LEVELS - 1) ? -1.4 : -0.1;
+
+    // วนลูป flights จากหลังไปหน้า
+    if (flights.length > 0) {
+      for (var i = flights.length - 1; i >= 0; i--) {
+        var f = flights[i];
+        f.t += dt / 0.45;
+        if (f.t >= 1) {
+          scene.remove(f.mesh);
+          flights.splice(i, 1);
+          given.push(f.st);
+          playMoneySound(f.st);
+          rebuildPlateMeshes();
+          updateChipsUI();
+        } else {
+          var p = f.t;
+          var x = f.start.x + (f.end.x - f.start.x) * p;
+          var z = f.start.z + (f.end.z - f.start.z) * p;
+          var y = f.start.y + (f.end.y - f.start.y) * p + Math.sin(p * Math.PI) * 0.6;
+          f.mesh.position.set(x, y, z);
+          f.mesh.rotation.x = f.endRot.rx * p;
+          f.mesh.rotation.z = f.endRot.rz * p;
+          if (f.mesh.userData.moneyType === 'coin') {
+            f.mesh.rotation.y = p * Math.PI * 2;
+          }
+        }
+      }
+      if (pendingTon && flights.length === 0) {
+        pendingTon = false;
+        judge();
+      }
+    }
+
+    // แอนิเมชันเงินยุบเข้าหาลูกค้าตอนนับ
+    for (var ci = countAnimPieces.length - 1; ci >= 0; ci--) {
+      var cp = countAnimPieces[ci];
+      cp.t += dt / 0.45;
+      if (cp.t >= 1) {
+        scene.remove(cp.mesh);
+        countAnimPieces.splice(ci, 1);
+      } else {
+        var u = cp.t;
+        cp.mesh.position.lerpVectors(cp.start, cp.end, u);
+        cp.mesh.position.y += Math.sin(u * Math.PI) * 0.35;
+        var s = Math.max(0.01, 1 - u);
+        cp.mesh.scale.setScalar(s);
+      }
+    }
+
+    // สเตตแมชชีน เลเวล 1
+    if (gameState === 'ARRIVE') {
+      phaseT += dt;
+      if (phaseT < 0.72) {
+        stepSoundTimer -= dt;
+        if (stepSoundTimer <= 0) {
+          playFootstepSound();
+          stepSoundTimer = 0.21;
+        }
+      }
+      if (productShowcaseGroup.visible) {
+        var scP = Math.min(1, phaseT / 0.38);
+        var scEase = 1 - Math.pow(1 - scP, 3);
+        productShowcaseGroup.scale.setScalar(Math.max(0.01, showcaseBaseScale * scEase));
+      }
+      if (activeCustomer) {
+        var walkP = Math.min(1, phaseT / 0.8);
+        var easeOut = 1 - Math.pow(1 - walkP, 3);
+        activeCustomer.position.z = -6 + (targetZ - (-6)) * easeOut;
+        activeCustomer.position.y = walkP < 1 ? Math.abs(Math.sin(walkP * Math.PI * 4)) * 0.14 : 0;
+      }
+      if (paidMesh && phaseT >= 0.55) {
+        if (!arriveDingPlayed) {
+          arriveDingPlayed = true;
+          paidMesh.visible = true;
+          bellAnimT = 0.45;
+          playServiceBellSound();
+          speakThai(buildOrderSpeech(rec), 'order');
+        }
+        var slideP = Math.min(1, (phaseT - 0.55) / 0.45);
+        var easeSlide = 1 - Math.pow(1 - slideP, 3);
+        paidMesh.position.z = -0.3 + (1.0 - (-0.3)) * easeSlide;
+        paidMesh.position.y = 1.24 + Math.sin(slideP * Math.PI) * 0.15;
+      }
+      if (phaseT >= 1.2) {
+        if (activeCustomer) {
+          activeCustomer.position.set(0, 0, targetZ);
+        }
+        if (paidMesh) {
+          paidMesh.position.set(0.95, 1.24, 1.0);
+          paidMesh.visible = true;
+        }
+        productShowcaseGroup.scale.setScalar(showcaseBaseScale);
+        speechMesh.visible = false;
+        gameState = 'INPUT';
+        given = [];
+        missCount = 0;
+        isProcessingAnswer = false;
+        phaseT = 0;
+      }
+    } else if (gameState === 'INPUT') {
+      phaseT += dt;
+      if (activeCustomer) {
+        activeCustomer.position.y = Math.sin(phaseT * 2.4) * 0.025;
+        if (activeCustomer.userData.headGroup) {
+          activeCustomer.userData.headGroup.rotation.z *= Math.max(0, 1 - dt * 8);
+        }
+      }
+    } else if (gameState === 'CHECK') {
+      phaseT += dt;
+      if (activeCustomer && activeCustomer.userData.headGroup) {
+        activeCustomer.userData.headGroup.rotation.z = Math.sin(phaseT * 10) * 0.05;
+      }
+      if (phaseT >= 0.6) {
+        if (verdict === 'OK') {
+          countList = given.slice().sort(function (a, b) { return a - b; });
+          running = rec.priceSt;
+          stepIdx = 0;
+          phaseT = 0.7;
+          gameState = 'COUNT';
+          var hasSatStart = (rec.priceSt % 100 !== 0) || (rec.changeSt % 100 !== 0);
+          setSpeechBubble(hasSatStart ? fmtTh(running) : fmt(running), false);
+        } else if (missCount === 3) {
+          gameState = 'LEAVE';
+          phaseT = 0;
+          setSpeechBubble('ขอบใจจ้า ไว้มาอุดหนุนใหม่นะ!', false);
+          given = [];
+          clearPlateMeshes();
+          updateChipsUI();
+          playCuriousSound();
+        } else {
+          gameState = 'REACT';
+          phaseT = 0;
+          playCuriousSound();
+          if (activeCustomer && activeCustomer.userData.headGroup) {
+            activeCustomer.userData.headGroup.rotation.z = (verdict === 'SHORT' ? 0.14 : -0.14);
+          }
+          if (activeCustomer) {
+            questionMarkSprite.position.set(0.45, qIndex === TOTAL_LEVELS - 1 ? 2.45 : 2.02, targetZ + 0.15);
+            questionMarkSprite.visible = true;
+          }
+          if (verdict === 'SHORT') {
+            var sMsg = SHORT_MSGS[msgIdxShort % SHORT_MSGS.length];
+            setSpeechBubble(sMsg, false);
+            msgIdxShort++;
+          } else {
+            var oMsg = OVER_MSGS[msgIdxOver % OVER_MSGS.length];
+            setSpeechBubble(oMsg, false);
+            msgIdxOver++;
+          }
+        }
+      }
+    } else if (gameState === 'COUNT') {
+      phaseT += dt;
+      if (stepIdx < countList.length) {
+        if (phaseT >= 0.9) {
+          phaseT = 0;
+          var pieceVal = countList[stepIdx];
+          running += pieceVal;
+          var isSatRun = (rec.priceSt % 100 !== 0) || (rec.changeSt % 100 !== 0) || (pieceVal < 100);
+          setSpeechBubble(isSatRun ? fmtTh(running) : fmt(running), false);
+          playCountTone(stepIdx);
+
+          for (var pi = plateMeshes.length - 1; pi >= 0; pi--) {
+            var pm = plateMeshes[pi];
+            if (pm.userData.st === pieceVal && !pm.userData.consumed) {
+              pm.userData.consumed = true;
+              plateMeshes.splice(pi, 1);
+              countAnimPieces.push({
+                mesh: pm,
+                t: 0,
+                start: pm.position.clone(),
+                end: new THREE.Vector3(0, 1.35, targetZ)
+              });
+              break;
+            }
+          }
+
+          if (activeCustomer) {
+            activeCustomer.position.y = 0.1;
+          }
+          stepIdx += 1;
+        } else if (activeCustomer) {
+          activeCustomer.position.y *= Math.max(0, 1 - dt * 10);
+        }
+      } else {
+        if (phaseT >= 0.75) {
+          updateHUD(true);
+          showToast('ทอนพอดีเป๊ะ! ' + rec.sentence, 2.8);
+          playSuccessChord();
+          spawnCelebrateStars();
+          given = [];
+          clearPlateMeshes();
+          updateChipsUI();
+          gameState = 'CELEBRATE';
+          phaseT = 0;
+        }
+      }
+    } else if (gameState === 'CELEBRATE') {
+      phaseT += dt;
+      if (activeCustomer) {
+        if (phaseT < 0.9) {
+          activeCustomer.position.y = Math.abs(Math.sin(phaseT * Math.PI * 5)) * 0.28;
+          activeCustomer.rotation.y = Math.sin(phaseT * Math.PI * 4) * 0.25;
+        } else {
+          var outP = Math.min(1, (phaseT - 0.9) / 0.85);
+          activeCustomer.rotation.y = Math.PI;
+          activeCustomer.position.z = targetZ + (-6 - targetZ) * outP;
+          activeCustomer.position.y = Math.abs(Math.sin(outP * Math.PI * 4)) * 0.16;
+        }
+      }
+      if (phaseT >= 1.75) {
+        finishCurrentCustomer();
+      }
+    } else if (gameState === 'REACT') {
+      phaseT += dt;
+      if (phaseT >= 0.6) {
+        gameState = 'INPUT';
+        isProcessingAnswer = false;
+        phaseT = 0;
+      }
+    } else if (gameState === 'LEAVE') {
+      phaseT += dt;
+      if (activeCustomer) {
+        if (activeCustomer.userData.handR) {
+          activeCustomer.userData.handR.position.y = 1.38 + Math.sin(phaseT * 16) * 0.14;
+        }
+        if (phaseT > 0.45) {
+          var lvP = Math.min(1, (phaseT - 0.45) / 0.95);
+          activeCustomer.position.z = targetZ + (-6 - targetZ) * lvP;
+          activeCustomer.position.y = Math.abs(Math.sin(lvP * Math.PI * 4)) * 0.12;
+        }
+      }
+      if (phaseT >= 1.4) {
+        finishCurrentCustomer();
+      }
+    }
+  }
+
+  // =========================================================================
+  // 18. ลูป requestAnimationFrame (ทำงานตั้งแต่โหลดหน้า หุ้ม try/catch)
+  // =========================================================================
+  function tick(t) {
+    requestAnimationFrame(tick);
+    try {
+      if (!hasLastT) {
+        lastT = t;
+        hasLastT = true;
+      }
+      var dt = Math.max(0, Math.min(0.05, (t - lastT) / 1000));
+      lastT = t;
+
+      if (gameState !== 'PAUSED') {
+        updateAmbient(dt);
+      }
+
+      if ((currentLevel === 1 && session.length === 0) ||
+          (currentLevel === 2 && l2Session.length === 0) ||
+          gameState === 'PAUSED' || gameState === 'HOWTO' || gameState === 'END') {
+        renderer.render(scene, camera);
+        return;
+      }
+
+      updateGame(dt);
+      renderer.render(scene, camera);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  // เริ่มต้นเมื่อโหลดหน้า: เปิดการ์ดวิธีเล่นตรง ๆ (ไม่เรียก handler ของ ❔)
+  buildDrawerUI();
+  updateCameraAndLayout();
+  gameState = 'HOWTO';
+  howtoEl.style.display = 'flex';
+  btnStartEl.style.display = 'block';
+  btnResumeEl.style.display = 'none';
+  endModalEl.style.display = 'none';
+
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
